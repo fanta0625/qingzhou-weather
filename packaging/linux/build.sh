@@ -36,7 +36,12 @@ else
     target="${triple%%-*}-unknown-linux-gnu"
     cargo build --release --locked --target "$target" --features vendored-tls
     binary="${CARGO_TARGET_DIR:-target}/$target/release/qingzhou"
-    actual=$("$emulator" -L "/usr/$triple" "$binary" --version)
+    sysroot=${CROSS_SYSROOT:-/usr/$triple}
+    actual=$("$emulator" -L "$sysroot" "$binary" --version)
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then
+        cargo test --release --locked --target "$target" --features vendored-tls --bin qingzhou \
+            --config "target.$target.runner=['$emulator', '-L', '$sysroot']" -- --test-threads=2
+    fi
 fi
 test "$actual" = "qingzhou $version"
 readelf -h "$binary" | grep -F 'Machine:' | grep -F "$machine"
@@ -63,7 +68,9 @@ else
     elf=package/usr/bin/qingzhou
     for lib in $(readelf -d "$elf" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do
         case "$lib" in
-            libc.so.6|libm.so.6|libdl.so.2|libpthread.so.0|librt.so.1|libgcc_s.so.1|ld-linux-*.so.*) ;;
+            libc.so.6|libm.so.6|libdl.so.2|libpthread.so.0|librt.so.1|libgcc_s.so.1) ;;
+            ld-linux.so.2) test "$arch" = i386 ;;
+            ld-linux-loongarch-lp64d.so.1) test "$arch" = loong64 ;;
             *) echo "Unmapped shared library: $lib" >&2; exit 1 ;;
         esac
     done
