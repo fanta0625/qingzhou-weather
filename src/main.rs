@@ -1,0 +1,55 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod app;
+mod atmosphere;
+mod background;
+mod calendar;
+mod dashboard;
+mod landscape;
+mod lighting;
+mod limits;
+mod palette;
+mod poetry;
+mod scene;
+mod store;
+mod ui;
+mod weather;
+use app::{App, Msg};
+fn main() -> iced::Result {
+    // Also works in a headless environment, before opening a window or reading the account.
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        let version = option_env!("QINGZHOU_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
+        println!("qingzhou {version}");
+        return Ok(());
+    }
+    iced::application(App::boot, App::update, App::view)
+        .subscription(App::subscription)
+        .title("晴舟   ·   四时江湖")
+        .theme(|a: &App| {
+            if a.palette().light {
+                iced::Theme::Light
+            } else {
+                iced::Theme::Dark
+            }
+        })
+        .default_font(iced::Font::with_name(if cfg!(target_os = "linux") {
+            "Noto Sans CJK SC"
+        } else {
+            "Microsoft YaHei UI"
+        }))
+        .window(iced::window::Settings {
+            size: if std::env::args().any(|s| s == "--verify-hd") {
+                iced::Size::new(2560., 1440.)
+            } else {
+                iced::Size::new(1100., 694.)
+            },
+            min_size: Some(iced::Size::new(920., 560.)),
+            position: iced::window::Position::Centered,
+            #[cfg(target_os = "linux")]
+            platform_specific: iced::window::settings::PlatformSpecific {
+                application_id: "qingzhou".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        })
+        .run()
+}

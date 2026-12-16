@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=晴舟
+GenericName=Weather
+GenericName[zh_CN]=天气预报
+Comment=Weather forecast with animated ink landscapes
+Comment[zh_CN]=观赏水墨山水，查看逐时天气与七日预报
+Exec=qingzhou
+Icon=qingzhou
+StartupWMClass=qingzhou
+Terminal=false
+Categories=Utility;
+Keywords=Weather;Forecast;天气;晴舟;

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#ffefd1"/><stop offset=".66" stop-color="#ffd9a5"/><stop offset="1" stop-color="#95b2ae"/>
+    </linearGradient>
+    <clipPath id="frame"><rect x="4" y="4" width="120" height="120" rx="27"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0h128v128H0z"/>
+    <circle cx="82" cy="39" r="19" fill="#da4c31"/>
+    <path fill="#819c98" d="M0 64Q20 60 42 42Q55 41 66 54L78 53L92 64Q99 60 113 46L128 44V82H0Z"/>
+    <path fill="#345761" d="M0 42Q17 48 25 60Q39 62 58 76Q7 74 0 79ZM128 48Q114 60 104 60L91 70L62 78H128Z"/>
+    <path fill="#193945" d="M0 73L58 76L0 82ZM128 75L60 78L128 83ZM0 98Q54 112 128 95V128H0Z"/>
+    <path fill="#182f38" d="M28 85Q58 94 96 85L84 95H40ZM45 88Q49 61 69 74L78 89Z"/>
+    <path fill="#fbc673" d="M49 87Q57 63 64 87Z"/>
+    <path stroke="#193945" stroke-width="3" stroke-linecap="round" d="M73 76L103 99"/>
+    <path stroke="#ffe4b0" stroke-width="2" d="M46 99h32m-23 5h33m-41 5h16"/>
+  </g>
+</svg>

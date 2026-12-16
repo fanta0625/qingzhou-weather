@@ -1,0 +1,11 @@
+/target/
+/dist/
+/assets/prompt.txt
+/assets/suzhou.png
+/assets/旧版-像素山居.png
+.env*
+*.dpapi
+*.enc
+master.key
+*.log
+*.local.json
