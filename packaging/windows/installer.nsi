@@ -38,7 +38,7 @@ FunctionEnd
 Section
   SetOutPath "$INSTDIR"
   File "${BINARY}"
-  File "/oname=Qingzhou-README.md" "..\..\README.md"
+  File "/oname=Qingzhou-README.md" "..\..\docs\guide.md"
   File "..\linux\tyme4rs-LICENSE.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\晴舟.lnk" "$INSTDIR\qingzhou.exe"
