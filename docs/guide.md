@@ -23,15 +23,15 @@ Windows 安装程序面向当前用户，默认安装到 `%LOCALAPPDATA%\Program
 在 Debian 13 或满足依赖的 Ubuntu 24.04 等系统中，进入下载目录执行以下命令。安装后也可从应用菜单启动「晴舟」。
 
 ```sh
-sudo apt install ./qingzhou_0.2.1_amd64.deb
+sudo apt install ./qingzhou_0.2.2_amd64.deb
 qingzhou
 ```
 
 本地运行 Linux 打包脚本还会生成便携压缩包，可以在具备运行库的桌面环境中解压运行。需要可用的 Vulkan 或 EGL/OpenGL 驱动、X11 或 Wayland、xkbcommon、CA 证书，以及文鼎 PL 楷体、Noto CJK 和 Liberation Serif 字体。Debian 系字体包为 `fonts-arphic-ukai fonts-noto-cjk fonts-liberation`。压缩包不内嵌字体、系统库或个人数据。
 
 ```sh
-tar -xzf qingzhou-0.2.1-linux-amd64.tar.gz
-./qingzhou-0.2.1-linux-amd64/qingzhou
+tar -xzf qingzhou-0.2.2-linux-amd64.tar.gz
+./qingzhou-0.2.2-linux-amd64/qingzhou
 ```
 
 下载发布页中的 SHA256SUMS 后，可在同一目录执行 `sha256sum -c --ignore-missing SHA256SUMS`。Windows 配置无法在 Linux 上直接解密。卸载 deb 可用 `sudo apt remove qingzhou`，若要同时删除个人数据，请先在应用中点「清除本地数据」。
@@ -114,8 +114,8 @@ tar -xzf qingzhou-0.2.1-linux-amd64.tar.gz
 
 ```sh
 git push origin main
-git tag -a v0.2.1 -m "晴舟 v0.2.1"
-git push origin v0.2.1
+git tag -a v0.2.2 -m "晴舟 v0.2.2"
+git push origin v0.2.2
 ```
 
 工作流并行构建 5 个安装包，检查 Windows 安装和卸载、Linux ELF 架构与启动版本。两个 Linux 交叉编译目标用 QEMU 执行单元测试和 `--version`，图形界面还需在对应设备上验证。全部通过后发布五个安装包和 SHA256SUMS。仅发布任务拥有仓库写入权限，无需配置天气 Key 或个人 GitHub 令牌。

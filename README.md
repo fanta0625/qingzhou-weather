@@ -42,3 +42,7 @@ https://github.com/user-attachments/assets/98da0d61-15c0-4e0d-9831-6c7e434b6d25
 新安装默认使用 [Open-Meteo](https://open-meteo.com/)，无需注册或填写 Key，首次启动自动定位，每小时刷新。免费接口[仅限非商业用途](https://open-meteo.com/en/terms)。点击「刷新」可立即更新。
 
 已有用户继续使用原来的和风天气配置。在「设置」中可切换数据源，选用[和风天气](https://console.qweather.com/)时填写个人 API Host 和 Key。凭据加密保存在本机。
+
+## 开源协议
+
+晴舟采用 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`）。第三方组件保留各自的许可声明。天气数据及接口的使用条款见[使用指南](docs/guide.md)。

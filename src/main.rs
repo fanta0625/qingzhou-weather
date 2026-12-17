@@ -15,10 +15,14 @@ mod tray;
 mod ui;
 mod weather;
 use app::{App, Msg};
+const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+fn version() -> &'static str {
+    option_env!("QINGZHOU_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+}
 fn main() -> iced::Result {
     // Also works in a headless environment, before opening a window or reading the account.
     if std::env::args().nth(1).as_deref() == Some("--version") {
-        let version = option_env!("QINGZHOU_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
+        let version = version();
         println!("qingzhou {version}");
         return Ok(());
     }

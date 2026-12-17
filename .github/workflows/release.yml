@@ -141,5 +141,5 @@ jobs:
           sha256sum "${files[@]}" > SHA256SUMS
           sha256sum --check SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "晴舟 $GITHUB_REF_NAME" \
-            --notes "Windows 请下载 x64 或 x86 安装程序。Linux 请选择 amd64、i386 或龙芯 loong64 的 deb 包。请用 SHA256SUMS 校验下载文件。" \
+            --notes "Windows 请下载 x64 或 x86 安装程序。Linux 请选择 amd64、i386 或龙芯 loong64 的 deb 包。请用 SHA256SUMS 校验下载文件。[对应版本源码]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/archive/refs/tags/$GITHUB_REF_NAME.tar.gz)（GPL-3.0-only）。" \
             "${files[@]}" SHA256SUMS

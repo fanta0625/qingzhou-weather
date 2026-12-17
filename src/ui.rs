@@ -251,10 +251,49 @@ impl App {
     }
     fn form<'a>(&self, f: &'a Form) -> El<'a> {
         let p = self.palette();
+        if f.about {
+            return container(
+                column![
+                    row![
+                        text("关于晴舟").size(24),
+                        space().width(Fill),
+                        pill(p, "返回设置", Msg::About, false)
+                    ]
+                    .align_y(Alignment::Center),
+                    text(format!("当前版本  v{}", crate::version()))
+                        .size(15)
+                        .color(p.secondary),
+                    text(concat!(
+                        "开源协议   GNU GPL v3  ·  ",
+                        env!("CARGO_PKG_LICENSE")
+                    ))
+                    .size(15),
+                    text("GitHub 仓库").size(15),
+                    text(crate::REPOSITORY).size(15).color(p.ink),
+                    pill(
+                        p,
+                        if f.copied {
+                            "已复制"
+                        } else {
+                            "复制仓库地址"
+                        },
+                        Msg::CopyRepository,
+                        true
+                    )
+                ]
+                .spacing(14),
+            )
+            .width(484)
+            .padding(24)
+            .style(move |_| glass(p, 0.98, 22.))
+            .into();
+        }
         let mut form = column![
             row![
                 text("天气设置").size(24),
                 space().width(Fill),
+                pill(p, "关于晴舟", Msg::About, false),
+                space().width(8),
                 pill(p, "返回", Msg::Close, false)
             ]
             .align_y(Alignment::Center),

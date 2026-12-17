@@ -28,6 +28,8 @@ pub enum Msg {
     Minimized(bool),
     Resize(f32, f32),
     Open,
+    About,
+    CopyRepository,
     Close,
     OpenMeteo(bool),
     Auto(bool),
@@ -74,6 +76,8 @@ pub struct Form {
     pub city: String,
     pub warning: &'static str,
     pub confirm: bool,
+    pub about: bool,
+    pub copied: bool,
 }
 pub struct App {
     pub choice: Choice,
@@ -763,6 +767,24 @@ impl App {
                         }
                         Err(e) => form.warning = e,
                     }
+                }
+            }
+            Msg::CopyRepository => {
+                if let Some(f) = self.settings.as_mut().filter(|f| f.about) {
+                    f.copied = true;
+                    return iced::clipboard::write(crate::REPOSITORY.to_owned());
+                }
+            }
+            Msg::About | Msg::Escape if self.settings.as_ref().is_some_and(|f| f.about) => {
+                if let Some(f) = &mut self.settings {
+                    f.about = false;
+                }
+            }
+            Msg::About => {
+                if let Some(f) = &mut self.settings {
+                    f.about = true;
+                    f.copied = false;
+                    f.confirm = false;
                 }
             }
             Msg::Close | Msg::Escape => {
