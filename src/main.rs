@@ -59,3 +59,31 @@ fn window_settings() -> iced::window::Settings {
         ..Default::default()
     }
 }
+
+#[test]
+fn iced_colors_without_float16_in_float32() {
+    use naga::valid::{Capabilities, ValidationFlags, Validator};
+    macro_rules! shader {
+        ($file:literal) => {
+            include_str!(concat!("../vendor/iced_wgpu/src/shader/", $file, ".wgsl"))
+        };
+    }
+    let color = shader!("color");
+    let quad = shader!("quad");
+    let vertex = shader!("vertex");
+    let linear = shader!("color/linear_rgb");
+    let triangle = shader!("triangle");
+    let caps = Capabilities::all() - Capabilities::SHADER_FLOAT16_IN_FLOAT32;
+    for parts in [
+        vec![color, quad, vertex, shader!("quad/solid")],
+        vec![quad, vertex, shader!("quad/gradient"), color, linear],
+        vec![triangle, shader!("triangle/solid"), color],
+        vec![triangle, shader!("triangle/gradient"), color, linear],
+    ] {
+        let source = parts.join("\n");
+        let module = naga::front::wgsl::parse_str(&source).unwrap();
+        Validator::new(ValidationFlags::all(), caps)
+            .validate(&module)
+            .unwrap();
+    }
+}
