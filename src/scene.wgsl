@@ -154,6 +154,75 @@ fn trail(offset:vec2f,age:f32)->vec3f {
     let head=exp(-length(delta*vec2f(p.orbit.w,1.))*220.);
     return vec3f(0.71,0.89,1.)*(head+tail)*smoothstep(0.,0.3,age)*(1.-smoothstep(0.8,1.35,age));
 }
+// Keep the lake and the skiff in frame on both the narrow dashboard and full screen.
+fn scroll(uv:vec2f, pos:vec2f, field:f32, foam:f32, wish:vec3f, flash:f32)->vec3f {
+    let t=p.world.x;
+    let sky=i32(p.world.w);
+    let unit=vec2f(p.orbit.w,1.);
+    let panel=1.-smoothstep(0.86,1.28,unit.x);
+    let st=uv*unit;
+    let paper=vec3f(0.965,0.95,0.91);
+    let size=vec2f(1.-0.31*panel,1.+0.42*panel);
+    let coord=(uv-vec2f(0.5,0.704))*size+vec2f(0.5-0.044*panel,0.68);
+    let lake=smoothstep(0.68,0.72,coord.y)*smoothstep(0.76,0.78,coord.y+0.1*smoothstep(0.35,0.59,coord.x));
+    let boat=1.-smoothstep(0.04,0.066,length((coord-vec2f(0.64,0.834))*vec2f(1.,1.6)));
+    let ink=pixel(coord+(pos-uv)*size*lake*(1.-boat)).rgb;
+    let grain=hash(floor(st*1200.))-0.5;
+    let pulp=noise(st*153.)+0.45*noise(st*391.)-0.725;
+    let visible=select(0.,select(1.,1.-smoothstep(0.12,0.91,p.zenith.w),sky==1),sky<=1);
+    let arc=clamp((p.orbit.x-0.32)/0.36,0.,1.);
+    let noon=sin(arc*3.141593);
+    let evening=smoothstep(0.54,0.98,arc);
+    let morning=1.-smoothstep(0.24,0.49,arc);
+
+    let sun=vec2f(mix(0.48+0.13*arc,0.46+0.10*arc,panel),0.255-0.112*noon+panel*(0.135+0.053*noon));
+    let v=st-sun*unit;
+    let r=length(v);
+    let radius=(0.091-0.014*noon)*(1.-0.14*panel);
+    let d=(r+0.003*pulp+0.001*grain)/radius;
+    let luma=dot(ink,vec3f(0.27,0.59,0.14));
+    let mist=noise(coord*vec2f(6.,24.)-vec2f(p.flow.x*0.016,t*0.015));
+    let edge=smoothstep(-0.02,0.16,coord.y)*(1.-smoothstep(0.87,0.99,coord.y));
+    let fade=mix(1.,edge,panel);
+    var base=mix(paper,ink,fade);
+    let haze=smoothstep(0.35,0.6,coord.y)*(1.-smoothstep(0.59,0.7,coord.y));
+    base=mix(base,paper,haze*mist*0.23*luma);
+    let season=i32(p.climate.z);
+    if season==1 || season==2 { base+=vec3f(-0.018,0.026,0.)*fade*luma*(1.-luma)*3.; }
+    if season==3 { base=mix(base,vec3f(luma)*vec3f(1.13,1.,0.87),0.44*fade); }
+    let warm=vec3f(1.,0.81,0.56);
+    var day=base*mix(vec3f(0.74,0.81,0.88),vec3f(1.),visible);
+    day=mix(day,vec3f(luma)*warm,evening*0.36*fade);
+    let halo=exp(-0.48*d*d)*(0.86+0.28*field+0.15*pulp);
+    let tint=mix(vec3f(1.,0.48,0.34),vec3f(1.,0.60,0.25),evening);
+    day=mix(day,tint,halo*(0.30*morning+0.58*evening)*visible);
+    day+=vec3f(0.07,0.053,0.032)*halo*noon*visible;
+    let disk=1.-smoothstep(0.96,1.035,d);
+    let red=vec3f(0.91,0.22,0.12)+vec3f(0.05,0.19,0.15)*smoothstep(-0.7,0.85,v.y/radius);
+    let pigment=mix(mix(vec3f(1.,1.,0.95),vec3f(1.,0.94,0.74),evening),red,morning);
+    let rim=exp(-abs(d-1.)*9.);
+    day-=vec3f(0.01,0.12,0.23)*rim*visible;
+    day=mix(day,pigment+0.065*pulp+0.034*grain,disk*visible);
+    // A broken wash passes in front of the lower limb.
+    let q=vec2f(v.x*7.-p.flow.x*0.018,v.y*33.+0.13*sin(t*0.25));
+    let cloud=noise(q)+0.52*noise(q*2.9)+0.26*noise(q*7.)+0.11*pulp;
+    let band=exp(-pow(abs((v.y/radius-0.63+0.26*(cloud-0.9))*2.55),2.)-v.x*v.x*15.);
+    let wash=smoothstep(0.53,1.35,cloud)*band;
+    day=mix(day,vec3f(0.31,0.33,0.36)+evening*0.09,wash*(0.48+0.31*evening));
+    let glint=exp(-abs(v.x)*17.)*lake*(1.-boat)*luma*noise(st*vec2f(36.,460.)+vec2f(0.,t*0.7));
+    day+=mix(vec3f(0.22,0.075,0.025),vec3f(0.24,0.19,0.11),1.-morning)*glint*visible;
+    var night=base*vec3f(0.26,0.34,0.46)+vec3f(0.012,0.024,0.045);
+    let moon=vec3f(1.,0.95,0.81);
+    let phase=6.2831853*p.ui.w;
+    let normal=v/radius;
+    let lit=dot(vec2f(normal.x,sqrt(max(0.,1.-dot(normal,normal)))),vec2f(-sin(phase),-cos(phase)));
+    night+=moon*visible*(0.15*halo+disk*0.72*smoothstep(-0.05,0.05,lit))*(1.-wash*0.8);
+    night+=(stars(uv,t)*0.48+meteor(uv,t)+wish)*visible*(1.-smoothstep(0.12,0.39,coord.y))*(1.-disk);
+    var c=mix(night,day,p.ui.z)+grain*0.016+pulp*0.012;
+    c+=foam*lake*0.14;
+    if flash>0. { c+=flash*vec3f(0.61,0.68,0.8)*(0.21+flashStroke(uv,floor((t+7.)/9.))); }
+    return c;
+}
 @fragment fn fs(v:Vertex)->@location(0) vec4f {
     let uv=v.uv;
     let t=p.world.x;
@@ -174,7 +243,8 @@ fn trail(offset:vec2f,age:f32)->vec3f {
     let units=vec2f(aspect*510.,510.);
     let st=uv*units;
     let below=uv.y>=0.704;
-    let river=below && pixel(uv).a<1.;
+    let sumi=p.climate.y==3.;
+    let river=below && (sumi || pixel(uv).a<1.);
     var pos=uv;
     var foam=0.;
     var sparks=0.;
@@ -221,6 +291,17 @@ fn trail(offset:vec2f,age:f32)->vec3f {
             pos.y+=wave*sin(delta*0.55)*0.009;
             foam+=wave*max(0.,cos(delta*0.55))*0.72;
         }
+        if e.w==5. {
+            // A click behaves like a drop of ink on xuan paper. The outer
+            // broken ring and scattered wet dots fade at different speeds.
+            let dist=length(d*vec2f(1.,1.18));
+            let radius=age*74.;
+            let ring=(1.-smoothstep(0.,7.,abs(dist-radius)))*(1.-age/1.8);
+            let wash=(1.-smoothstep(0.,42.,dist))*(1.-age/1.8);
+            let grainInk=noise(d*0.14+vec2f(e.z*3.1,e.z*1.7));
+            foam+=ring*(0.65+0.35*grainInk);
+            pos+=vec2f(0.0002*sin(age*8.),0.00015*cos(age*7.))*wash;
+        }
         if e.w==2. && abs(d.x)<22. && abs(d.y)<28. {
             pos.x+=sin(13.*age)*exp(-2.4*age)*(d.y+20.)*0.00047*(1.-smoothstep(12.,22.,abs(d.x)));
         }
@@ -256,6 +337,13 @@ fn trail(offset:vec2f,age:f32)->vec3f {
     let shade=foreground*upper*(0.53+0.47*margins);
     let boltTime=fract((t+7.)/9.)*9.;
     let boltPower=select(0.,(1.-smoothstep(0.03,0.47,boltTime)),sky==5);
+    if sumi {
+        c=scroll(uv,pos,field,foam,wish,boltPower);
+        // Wet black pigment blooms from a pointer press, with a dense core
+        // and a feathered edge that settles into the paper.
+        let inkBloom=smoothstep(0.02,0.36,foam);
+        c=mix(c,vec3f(0.035,0.043,0.046),inkBloom*0.32);
+    } else {
     let watercolor=vec3f(0.73,0.74,0.77)+glow*0.30;
     let lum=dot(c,vec3f(0.27,0.58,0.15));
     let saturated=smoothstep(0.10,0.32,c.r-c.b);
@@ -353,6 +441,7 @@ fn trail(offset:vec2f,age:f32)->vec3f {
         c*=1.-shade*(0.7-0.14*smoothstep(0.15,0.24,uv.y))*(1.-relief);
         c*=1.-foreground*smoothstep(0.79,0.9,uv.y)*0.6;
     }
+    }
     let margin=1.-foreground*max(upper,smoothstep(0.76,0.9,uv.y))*0.87;
     let haze=p.horizon.w;
     if haze>0. {
@@ -399,7 +488,11 @@ fn trail(offset:vec2f,age:f32)->vec3f {
         let soft=weather(st,t,wind,snow,amount,hail);
         let fine=weather(st*1.82+21.,t*1.23,wind,snow && !rain,amount,false);
         let drops=(soft+fine*select(0.52,0.99,hail||code==404))*margin;
-        let color=select(vec3f(0.94,0.965,1.),vec3f(0.61,0.87,1.),code==313);
+        var color=select(vec3f(0.94,0.965,1.),vec3f(0.61,0.87,1.),code==313);
+        if sumi && p.ui.z>0.5 {
+            color=select(vec3f(0.25,0.32,0.36),vec3f(1.),snow);
+            if snow {c*=1.-0.16*margin*soft;}
+        }
         c=mix(c,color,min(1.,drops));
         if code==403 {
             let squall=noise(vec2f(uv.x*3.-travel*0.18,uv.y*46.-waveTime*2.));

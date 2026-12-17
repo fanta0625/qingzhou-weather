@@ -8,23 +8,21 @@ pub enum Theme {
     Ink,
     Village,
     Canal,
+    // Used by the scene shader to select the dry-brush landscape.
+    Sumi = 3,
 }
 impl Theme {
-    pub const AVAILABLE: &'static [Self] = &[
-        Self::Ink,
-        Self::Village,
-        #[cfg(feature = "illustrations")]
-        Self::Canal,
-    ];
+    pub const AVAILABLE: &'static [Self] = &[Self::Canal, Self::Sumi];
     pub fn name(self) -> &'static str {
         match self {
-            Self::Ink => "水墨江湖",
-            Self::Village => "松林山居",
+            Self::Ink => "江南水乡",
+            Self::Village => "江南水乡",
             Self::Canal => "江南水乡",
+            Self::Sumi => "渲墨山水",
         }
     }
     pub fn mountain_site(self) -> bool {
-        matches!(self, Self::Ink | Self::Village)
+        self != Self::Canal
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +59,8 @@ pub struct Choice {
     pub site: Site,
     #[serde(default)]
     pub dark: bool,
+    #[serde(default)]
+    pub sumi_manual: bool,
 }
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Site {
@@ -72,7 +72,7 @@ pub enum Site {
     Gu,
 }
 impl Site {
-    pub const ALL: [Self; 5] = [Self::Fuchun, Self::Huang, Self::Li, Self::Lu, Self::Gu];
+    pub const ALL: [Self; 1] = [Self::Gu];
     pub fn name(self) -> &'static str {
         match self {
             Self::Fuchun => "富春江",
@@ -88,7 +88,7 @@ impl Choice {
         let theme = if Theme::AVAILABLE.contains(&self.theme) {
             self.theme
         } else {
-            Theme::Ink
+            Theme::Canal
         };
         let season = self.season.unwrap_or_else(|| {
             let date = Utc::now() + TimeDelta::seconds(offset as i64);
@@ -147,6 +147,7 @@ mod tests {
                     season: Some(season),
                     site: Site::Lu,
                     dark: true,
+                    sumi_manual: false,
                 };
                 assert_eq!(choice.resolve(-36000).season, season);
                 assert_eq!(

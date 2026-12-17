@@ -39,6 +39,8 @@ fn main() -> iced::Result {
         .window(iced::window::Settings {
             size: if std::env::args().any(|s| s == "--verify-hd") {
                 iced::Size::new(2560., 1440.)
+            } else if std::env::args().any(|s| s == "--verify-sumi") {
+                iced::Size::new(1920., 1080.)
             } else {
                 iced::Size::new(1100., 694.)
             },

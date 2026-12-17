@@ -248,6 +248,32 @@ fn night_sky(g: &mut Brush, strength: f32, time: f32, columns: usize) {
     g.line(1199., 174., 1140., 178., starlight(0.29), 0.8);
 }
 
+fn fibres(g: &mut Brush) {
+    let mut rng = fastrand::Rng::with_seed(127);
+    let grain = Color {
+        a: 0.066,
+        ..g.p.ink
+    };
+    let strokes = Path::new(|p| {
+        for _ in 0..3200 {
+            let (x, y) = (rng.f32() * 1648., rng.f32() * 1048.);
+            let length = 0.58 + 13. * rng.f32().powi(14);
+            let (dx, dy) = (rng.f32() * std::f32::consts::TAU).sin_cos();
+            p.move_to(g.pt(x, y));
+            p.quadratic_curve_to(
+                g.pt(
+                    x + length * (dx * 0.5 + 0.1),
+                    y + length * (dy * 0.5 - 0.11),
+                ),
+                g.pt(x + length * dx, y + length * dy),
+            );
+        }
+    });
+    g.f.stroke(
+        &strokes,
+        Stroke::default().with_color(grain).with_width(0.78 * g.k),
+    );
+}
 fn header(g: &mut Brush, a: &App) {
     g.edge(7., 7., 1634., 1034., g.p.rule);
     for (x, y, u, v) in [
@@ -259,10 +285,52 @@ fn header(g: &mut Brush, a: &App) {
     ] {
         g.line(x, y, u, v, g.p.rule, 1.)
     }
-    g.rect(43., 32., 58., 31., SEAL);
-    g.edge(43., 32., 58., 31., RED);
-    g.center(72., 47., 21., IVORY, "观天");
-    g.ink(115., 46., 26., g.p.ink, "水墨晴雨图");
+    if a.choice.theme == Art::Sumi {
+        let (x, y) = (68., 43.);
+        if g.p.light {
+            g.dot(x, y - 4., 13., SEAL);
+        } else {
+            g.dot(x, y, 18., RED);
+            g.dot(x, y, 15., g.p.paper);
+        }
+        let ridge = Path::new(|path| {
+            path.move_to(g.pt(x - 31., y + 21.));
+            for (dx, dy) in [
+                (-16., 10.),
+                (-12., 11.),
+                (-1., -1.),
+                (12., 13.),
+                (18., 12.),
+                (31., 22.),
+                (18., 17.),
+                (10., 19.),
+                (0., 9.),
+                (-7., 16.),
+                (-3., 8.),
+                (-16., 16.),
+            ] {
+                path.line_to(g.pt(x + dx, y + dy));
+            }
+            path.close()
+        });
+        g.f.fill(&ridge, g.p.ink);
+        g.ink(
+            112.,
+            46.,
+            29.,
+            g.p.ink,
+            if g.p.light {
+                "素宣淡墨"
+            } else {
+                "夜山泼墨"
+            },
+        );
+    } else {
+        g.rect(43., 32., 58., 31., SEAL);
+        g.edge(43., 32., 58., 31., RED);
+        g.center(72., 47., 21., IVORY, "观天");
+        g.ink(115., 46., 26., g.p.ink, "水墨晴雨图");
+    }
     g.dot(266., 48., 1.9, g.p.secondary);
     for (i, site) in Site::ALL.iter().enumerate() {
         let x = 330. + 96. * i as f32;
@@ -561,7 +629,11 @@ fn chart(g: &mut Brush, a: &App) {
         .add_stop(
             0.,
             Color {
-                a: 0.32,
+                a: if a.choice.theme == Art::Sumi {
+                    0.085
+                } else {
+                    0.32
+                },
                 ..g.p.curve
             },
         )
@@ -801,7 +873,8 @@ impl Board<'_> {
         }
         if (1504.0..1626.).contains(&x) && (18.0..76.).contains(&y) {
             return Some(Msg::Art(Choice {
-                dark: !a.choice.dark,
+                dark: a.world.bright,
+                sumi_manual: a.choice.theme == Art::Sumi || a.choice.sumi_manual,
                 ..a.choice
             }));
         }
@@ -812,13 +885,9 @@ impl Board<'_> {
             if x < 265. {
                 return Some(Msg::Menu);
             }
-            if (282.0..762.0).contains(&x) {
-                let site = Site::ALL[((x - 282.) / 96.) as usize];
-                let theme = if a.choice.theme == Art::Canal {
-                    Art::Ink
-                } else {
-                    a.choice.theme
-                };
+            if (282.0..378.0).contains(&x) {
+                let site = Site::Gu;
+                let theme = Art::Sumi;
                 return Some(Msg::Art(Choice {
                     theme,
                     site,
@@ -899,7 +968,7 @@ impl canvas::Program<Msg> for Board<'_> {
         let x = b.width / 1648.;
         let y = b.height / 1048.;
         let palette = a.palette();
-        let strength = if palette.light {
+        let strength = if palette.light || a.choice.theme == Art::Sumi {
             0.
         } else {
             a.world.star_strength()
@@ -933,6 +1002,9 @@ impl canvas::Program<Msg> for Board<'_> {
             };
             if strength == 0. {
                 paper(&mut g, 0.);
+            }
+            if a.choice.theme == Art::Sumi {
+                fibres(&mut g);
             }
             header(&mut g, a);
             painting(&mut g, a);

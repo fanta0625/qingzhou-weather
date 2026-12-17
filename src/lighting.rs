@@ -1,6 +1,7 @@
 //! Continuous solar time. Hours and ephemeris are all local to the forecast place.
 use crate::scene::Sky;
 use crate::weather::Solar;
+use chrono::{TimeDelta, Utc};
 use std::f32::consts::PI;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,6 +116,7 @@ pub struct Light {
     pub sun: Rgb,
     pub paper: Rgb,
     pub accent: Rgb,
+    pub moon: f32,
 }
 
 impl Light {
@@ -161,6 +163,15 @@ impl Light {
             colors[j] = blend(colors[j], rgb(n).map(|x| x * power), amount);
         }
         let [zenith, horizon, sun, paper, accent] = colors;
+        // Synodic phase, anchored to the known 2000-01-06 new moon. Zero is
+        // new moon and 0.5 is full moon, so the shader can draw the live disk.
+        let epoch = chrono::NaiveDate::from_ymd_opt(2000, 1, 6).unwrap();
+        // The application is intentionally China-only. Use China Standard
+        // Time for the lunar phase so the visual state changes at midnight
+        // in the same timezone as the almanac and weather scene.
+        let date = (Utc::now() + TimeDelta::hours(8)).date_naive();
+        let days = (date - epoch).num_days() as f32;
+        let moon = (days / 29.53059).rem_euclid(1.);
         let arc = s.clamp(0., 1.);
         Self {
             day,
@@ -171,6 +182,7 @@ impl Light {
             sun,
             paper,
             accent,
+            moon,
             x: 0.32 + 0.36 * arc,
             y: 0.426 - 0.232 * (arc * PI).sin() + (-s).max(s - 1.).max(0.) * 1.8,
         }

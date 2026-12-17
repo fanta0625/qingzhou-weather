@@ -31,6 +31,64 @@ pub struct Palette {
 }
 
 impl Palette {
+    // Keep lettering readable while the sheet changes colour.
+    pub fn sumi_fade(l: Light, sky: Sky, t: f32) -> Self {
+        let day = Self::sumi(l, sky, true);
+        let night = Self::sumi(l, sky, false);
+        if t <= 0. {
+            return night;
+        }
+        if t >= 1. {
+            return day;
+        }
+        let b = |a, c| mix(a, c, t);
+        let mut p = if t > 0.43 { day } else { night };
+        p.paper = b(night.paper, day.paper);
+        p.wash = b(night.wash, day.wash);
+        p.panel = b(night.panel, day.panel);
+        p.selected = b(night.selected, day.selected);
+        p.rule = b(night.rule, day.rule);
+        let ink = if p.light { Color::BLACK } else { Color::WHITE };
+        let k = ((0.38 - (0.43 - t).abs()) / 0.32).clamp(0., 1.);
+        for fg in [
+            &mut p.ink,
+            &mut p.secondary,
+            &mut p.focus,
+            &mut p.reflection,
+            &mut p.curve,
+        ] {
+            *fg = mix(*fg, ink, k);
+        }
+        p
+    }
+    pub fn sumi(l: Light, sky: Sky, light: bool) -> Self {
+        let atmosphere = match sky {
+            Sky::Snow => hex(0xb1c6ce),
+            Sky::Rain | Sky::Storm => hex(0x698588),
+            Sky::Fog => hex(0x979386),
+            _ => rgb(l.horizon),
+        };
+        let (paper, ink, red, curve) = if light {
+            (0xf8f4e9, 0x232622, 0xa32f21, 0x665849)
+        } else {
+            (0x15191b, 0xf4eddf, 0xff8067, 0xe1d7c6)
+        };
+        let paper = mix(hex(paper), atmosphere, 0.025);
+        let ink = hex(ink);
+        Self {
+            paper,
+            ink,
+            light,
+            focus: hex(red),
+            wash: mix(paper, atmosphere, 0.055),
+            panel: mix(paper, ink, 0.03),
+            selected: mix(paper, hex(red), 0.08),
+            rule: mix(paper, ink, 0.17),
+            curve: hex(curve),
+            reflection: mix(ink, atmosphere, 0.23),
+            secondary: mix(ink, paper, 0.26),
+        }
+    }
     /// Pale porcelain, blue-green ink and a cinnabar seal, even after sunset.
     pub fn celadon(l: Light, sky: Sky) -> Self {
         let warm = ((l.horizon[0] - l.horizon[2]) * 1.65).clamp(0., 1.);
@@ -138,6 +196,29 @@ mod tests {
                         for fg in [p.ink, p.secondary, p.focus] {
                             let ratio = contrast(fg, bg);
                             assert!(ratio >= 4.5, "{sky:?} {minute} {fg:?} {bg:?} {ratio}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn sumi_preserves_contrast() {
+        for sky in [
+            Sky::Clear,
+            Sky::Cloud,
+            Sky::Rain,
+            Sky::Storm,
+            Sky::Fog,
+            Sky::Snow,
+        ] {
+            for period in Period::ALL {
+                let light = Light::at(12., Solar::daylight(6., 18.), Some(period), sky);
+                for bright in [false, true] {
+                    let p = Palette::sumi(light, sky, bright);
+                    for bg in [p.paper, p.panel, p.wash, p.selected] {
+                        for fg in [p.focus, p.ink, p.secondary, p.reflection] {
+                            assert!(contrast(bg, fg) >= 4.5, "{sky:?} {period:?} {fg:?} {bg:?}");
                         }
                     }
                 }

@@ -32,6 +32,7 @@ pub struct World {
     pub disabled: bool,
     pub clear_view: bool,
     pub bright: bool,
+    pub paper_light: f32,
     // Integrated horizontal displacement, wave phase, speed and gust amplitude.
     flow: [f32; 4],
     snow: [f32; N],
@@ -43,7 +44,7 @@ impl Default for World {
     fn default() -> Self {
         Self {
             scene: Scene {
-                theme: Theme::Ink,
+                theme: Theme::Canal,
                 season: Season::Spring,
                 site: Default::default(),
             },
@@ -60,6 +61,7 @@ impl Default for World {
             disabled: false,
             clear_view: false,
             bright: false,
+            paper_light: 0.,
             flow: [0.; 4],
             snow: [0.; N],
             events: [[0., 0., -100., 0.]; EVENTS],
@@ -90,6 +92,13 @@ impl World {
     }
     pub fn tick(&mut self, dt: f32) {
         self.clock += dt;
+        let target = self.bright as u8 as f32;
+        let delta = dt / 1.6;
+        self.paper_light = if self.scene.theme == Theme::Sumi {
+            target.clamp(self.paper_light - delta, self.paper_light + delta)
+        } else {
+            target
+        };
         let pulse =
             (0.5 + 0.32 * (self.clock * 1.67).sin() + 0.18 * (self.clock * 3.13).cos()).powi(2);
         let speed = self.air.speed + self.air.gust * pulse;
@@ -141,8 +150,22 @@ impl World {
             }
             self.effect(x, y, 1.);
         } else if self.scene.water(x, y) {
-            self.effect(x, y, 0.);
+            self.effect(
+                x,
+                y,
+                if self.scene.theme == Theme::Sumi {
+                    5.
+                } else {
+                    0.
+                },
+            );
         } else if !drag {
+            // In the ink theme every click leaves a short-lived, expanding
+            // splash. It keeps the scene tactile without changing navigation.
+            if self.scene.theme == Theme::Sumi {
+                self.effect(x, y, 5.);
+                return;
+            }
             if let Some(&(cx, cy)) = self
                 .scene
                 .lanterns()
@@ -213,8 +236,12 @@ impl shader::Program<Msg> for World {
             self.sky as u8 as f32,
             self.clear_view as u8 as f32,
             l.disk,
-            self.bright as u8 as f32,
-            self.air.gust,
+            if self.scene.theme == Theme::Sumi {
+                self.paper_light
+            } else {
+                self.bright as u8 as f32
+            },
+            l.moon,
             self.air.density,
             self.scene.theme as u8 as f32,
             self.scene.season as u8 as f32,
@@ -271,7 +298,7 @@ impl Pipeline {
                 view_formats: &[],
             },
             gpu::util::TextureDataOrder::LayerMajor,
-            picture.data(),
+            &picture,
         );
         let view = tex.create_view(&Default::default());
         let sampler = dev.create_sampler(&gpu::SamplerDescriptor {
@@ -363,7 +390,11 @@ impl shader::Primitive for Frame {
             viewport.scale_factor(),
             dev.limits().max_texture_dimension_2d,
         );
-        let key = (self.1, w, h);
+        let key = if self.1.theme == Theme::Sumi {
+            (self.1, 1536, 1024)
+        } else {
+            (self.1, w, h)
+        };
         if p.bind.as_ref().is_none_or(|(prev, _)| *prev != key) {
             p.bind = Some((key, p.texture(key, dev, q)));
         }
@@ -401,6 +432,24 @@ mod tests {
             assert!(pair[0][1] < pair[1][1]);
             assert!(pair[0][2] < pair[1][2]);
         }
+    }
+    #[test]
+    fn sumi_transition_reverses_without_jumping() {
+        let mut w = World {
+            bright: true,
+            ..World::default()
+        };
+        w.scene.theme = Theme::Sumi;
+        w.tick(0.8);
+        assert!((w.paper_light - 0.5).abs() < 1e-5);
+        w.bright = false;
+        w.tick(0.4);
+        assert!((w.paper_light - 0.25).abs() < 1e-5);
+        w.tick(0.8);
+        assert_eq!(w.paper_light, 0.);
+        w.bright = true;
+        w.tick(1.7);
+        assert_eq!(w.paper_light, 1.);
     }
     #[test]
     fn snow_depth_tracks_intensity_and_sleet_melts_it() {

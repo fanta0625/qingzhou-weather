@@ -156,6 +156,19 @@ impl App {
                     space().width(14),
                     pill(p, "恢复实况", Msg::Live, false),
                     space().width(Fill),
+                    if self.choice.theme == Art::Sumi {
+                        pill(
+                            p,
+                            "随昼夜",
+                            Msg::Art(crate::background::Choice {
+                                sumi_manual: false,
+                                ..self.choice
+                            }),
+                            !self.choice.sumi_manual,
+                        )
+                    } else {
+                        space().width(0).into()
+                    },
                     pill(p, "收起", Msg::Menu, false)
                 ]
                 .align_y(Alignment::Center),

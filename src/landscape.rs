@@ -1,6 +1,8 @@
 //! Vector landscape, rasterized only when the scene or display size class changes.
 //! Premultiplied colors preserve subpixel coverage over the animated sky and river.
 use crate::background::{Scene, Season, Site, Theme};
+#[path = "landscape/sumi.rs"]
+mod sumi;
 use tiny_skia::{
     Color, FillRule, GradientStop, LineCap, LineJoin, LinearGradient, Paint, PathBuilder, Pixmap,
     Point, SpreadMode, Stroke, Transform,
@@ -13,6 +15,9 @@ fn shore(x: f32) -> f32 {
 }
 pub fn water(theme: Theme, x: f32, y: f32) -> bool {
     let boat = (x - 0.575).abs() < 0.067 && (0.747..0.803).contains(&y);
+    if theme == Theme::Sumi {
+        return (0.704..0.925).contains(&y) && !boat;
+    }
     let bank = theme != Theme::Ink && x > 0.69 && y < 0.708 + 0.11 * (x - 0.69);
     (WATER..shore(x)).contains(&(y * 1000.)) && !boat && !bank
 }
@@ -608,7 +613,10 @@ fn ridge(site: Site, u: f32, i: usize) -> f32 {
     (f + coarse) * (1. - i as f32 * 0.128) + valley * valley * 45. - 9.
 }
 
-pub fn paint_scene(scene: Scene, width: u32, height: u32) -> Pixmap {
+pub fn paint_scene(scene: Scene, width: u32, height: u32) -> Vec<u8> {
+    if scene.theme == Theme::Sumi {
+        return sumi::painting(width, height);
+    }
     let w = 1000. * width as f32 / height as f32;
     let mut p = Brush {
         image: Pixmap::new(width, height).expect("bounded landscape extent"),
@@ -625,7 +633,7 @@ pub fn paint_scene(scene: Scene, width: u32, height: u32) -> Pixmap {
     p.rng = fastrand::Rng::with_seed(487 + scene.site as u64);
     p.branch((-8., 422.), -0.37, 127., 12., 4);
     p.branch((-6., 439.), -0.18, 95., 5.2, 3);
-    p.image
+    p.image.take()
 }
 #[cfg(test)]
 mod tests {
@@ -640,7 +648,14 @@ mod tests {
             };
             for (w, h) in [(768, 1024), (1920, 1080)] {
                 let p = paint_scene(scene, w, h);
-                assert_eq!((p.width(), p.height()), (w, h));
+                assert_eq!(p.len(), (w * h * 4) as usize);
+                if theme == Theme::Sumi {
+                    assert!(p.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255));
+                    assert!(p.as_chunks::<4>().0.iter().any(|pixel| pixel[0] < 60));
+                    assert!(p.as_chunks::<4>().0.iter().any(|pixel| pixel[0] > 230));
+                    continue;
+                }
+                let p = Pixmap::from_vec(p, tiny_skia::IntSize::from_wh(w, h).unwrap()).unwrap();
                 assert_eq!(p.pixel(w / 2, h / 4).unwrap().alpha(), 0);
                 assert_eq!(p.pixel(w / 2, h * 99 / 100).unwrap().alpha(), 255);
                 assert!(

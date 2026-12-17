@@ -95,6 +95,7 @@ pub struct App {
     next: i64,
     hourly: bool,
     verification: bool,
+    verify_sumi: bool,
     hd: bool,
     shots: u8,
     frames: u8,
@@ -102,7 +103,8 @@ pub struct App {
 impl App {
     pub fn boot() -> (Self, Task<Msg>) {
         let hd = std::env::args().any(|s| s == "--verify-hd");
-        let verification = hd || std::env::args().any(|s| s == "--verify-ui");
+        let sumi = std::env::args().any(|s| s == "--verify-sumi");
+        let verification = hd || sumi || std::env::args().any(|s| s == "--verify-ui");
         let account = if verification {
             Ok(None)
         } else {
@@ -137,7 +139,7 @@ impl App {
                 .unwrap_or_default()
         };
         if !Theme::AVAILABLE.contains(&choice.theme) {
-            choice.theme = Theme::Ink
+            choice.theme = Theme::Canal
         }
         let mut app = Self {
             choice,
@@ -165,11 +167,13 @@ impl App {
             next: now + remaining,
             hourly,
             verification,
+            verify_sumi: sumi,
             hd,
-            shots: 0,
+            shots: if sumi { 38 } else { 0 },
             frames: 0,
         };
         app.apply();
+        app.world.paper_light = app.world.bright as u8 as f32;
         let task = if configured && remaining == 0 {
             app.refresh(false, false)
         } else {
@@ -214,6 +218,13 @@ impl App {
         self.preview.is_some() || self.period.is_some() || self.wind_preview.is_some()
     }
     pub fn palette(&self) -> crate::palette::Palette {
+        if self.choice.theme == Theme::Sumi {
+            return crate::palette::Palette::sumi_fade(
+                self.world.light,
+                self.world.sky,
+                self.world.paper_light,
+            );
+        }
         if !self.choice.dark {
             crate::palette::Palette::celadon(self.world.light, self.world.sky)
         } else {
@@ -235,6 +246,9 @@ impl App {
             self.drawing.clear();
         }
         let next = Light::at(hour, sun, self.period, self.world.sky);
+        if self.choice.theme == Theme::Sumi && !self.choice.sumi_manual {
+            self.world.bright = next.disk > 0.5;
+        }
         let previous = self.palette();
         let twilight = (next.stars > 0.) != (self.world.light.stars > 0.);
         self.world.light = next;
@@ -323,6 +337,7 @@ impl App {
         }
         match msg {
             Msg::Tick(t) => {
+                let old_light = self.world.paper_light;
                 let dt = t
                     .saturating_duration_since(self.last)
                     .as_secs_f32()
@@ -336,6 +351,9 @@ impl App {
                     self.world.clock = 2.04;
                 } else {
                     self.world.tick(dt);
+                }
+                if self.world.scene.theme == Theme::Sumi && self.world.paper_light != old_light {
+                    self.drawing.clear();
                 }
                 if self.verification {
                     self.frames += 1;
@@ -403,7 +421,7 @@ impl App {
                             self.settings = None;
                             self.world.disabled = false;
                             self.preview = (self.shots != 7).then_some(Weather::Cloud);
-                            self.choice.site = Site::ALL[[0, 2, 1, 3][self.shots as usize - 4]];
+                            self.choice.site = Site::Gu;
                             self.choice.season = Some(Season::ALL[self.shots as usize - 4]);
                             self.apply();
                             for _ in 0..240 {
@@ -503,6 +521,41 @@ impl App {
                             self.apply();
                             for _ in 0..100 {
                                 self.world.tick(0.05);
+                            }
+                        }
+                        39..=73 if !self.hd && (self.shots <= 42 || self.verify_sumi) => {
+                            self.menu = false;
+                            self.world = World::default();
+                            self.world.clear_view = self.shots >= 42;
+                            self.choice.theme = Theme::Sumi;
+                            self.choice.sumi_manual = true;
+                            self.choice.site = Site::Lu;
+                            self.choice.season = Some(match self.shots {
+                                43 => Season::Spring,
+                                44 => Season::Summer,
+                                45 => Season::Autumn,
+                                47..=73 => Season::ALL[usize::from(self.shots - 47) % 4],
+                                _ => Season::Winter,
+                            });
+                            self.period = Some(match self.shots {
+                                41 => Period::Night,
+                                42 => Period::Sunrise,
+                                43 => Period::Noon,
+                                45 => Period::Sunset,
+                                39 if self.choice.dark => Period::Night,
+                                _ => Period::Morning,
+                            });
+                            self.preview = Some(match self.shots {
+                                40 | 46 => Weather::HeavySnow,
+                                44 => Weather::Storm,
+                                47..=73 => Weather::ALL[usize::from(self.shots - 47)],
+                                _ => Weather::Clear,
+                            });
+                            self.wind_preview = Some(Wind::Gentle);
+                            self.apply();
+                            self.world.paper_light = self.world.bright as u8 as f32;
+                            for _ in 0..80 {
+                                self.world.tick(0.05)
                             }
                         }
                         _ => return iced::exit(),

@@ -1,10 +1,10 @@
 # 晴舟 · 使用与构建指南
 
-一款用 Rust 绘制的横屏桌面天气应用，默认窗口 1100 × 694，使用系统中文字体和 wgpu 图形后端。运行时无需安装 Rust 或部署服务器。同一系统用户的两个主题版本共享设置、天气缓存和请求限额。
+一款用 Rust 绘制的横屏桌面天气应用，默认窗口 1100 × 694，使用系统中文字体和 wgpu 图形后端。运行时无需安装 Rust 或部署服务器。
 
 ## 下载安装
 
-打开 [GitHub Releases](https://github.com/fanta0625/qingzhou-weather/releases/latest)，按系统选择三主题版。首次启动使用演示数据，可在「设置」中填写自己的和风天气 Host 和 Key。
+打开 [GitHub Releases](https://github.com/fanta0625/qingzhou-weather/releases/latest)，按系统和处理器架构选择安装包。首次启动使用演示数据，可在「设置」中填写自己的和风天气 Host 和 Key。
 
 | 平台 | 安装文件后缀 |
 | --- | --- |
@@ -23,32 +23,27 @@ Windows 安装程序面向当前用户，默认安装到 `%LOCALAPPDATA%\Program
 在 Debian 13 或满足依赖的 Ubuntu 24.04 等系统中，进入下载目录执行以下命令。安装后也可从应用菜单启动「晴舟」。
 
 ```sh
-sudo apt install ./qingzhou_0.1.2_amd64.deb
+sudo apt install ./qingzhou_0.1.3_amd64.deb
 qingzhou
 ```
 
 本地运行 Linux 打包脚本还会生成便携压缩包，可以在具备运行库的桌面环境中解压运行。需要可用的 Vulkan 或 EGL/OpenGL 驱动、X11 或 Wayland、xkbcommon、CA 证书，以及文鼎 PL 楷体、Noto CJK 和 Liberation Serif 字体。Debian 系字体包为 `fonts-arphic-ukai fonts-noto-cjk fonts-liberation`。压缩包不内嵌字体、系统库或个人数据。
 
 ```sh
-tar -xzf qingzhou-0.1.2-linux-amd64.tar.gz
-./qingzhou-0.1.2-linux-amd64/qingzhou
+tar -xzf qingzhou-0.1.3-linux-amd64.tar.gz
+./qingzhou-0.1.3-linux-amd64/qingzhou
 ```
 
 下载发布页中的 SHA256SUMS 后，可在同一目录执行 `sha256sum -c --ignore-missing SHA256SUMS`。Windows 配置无法在 Linux 上直接解密。卸载 deb 可用 `sudo apt remove qingzhou`，若要同时删除个人数据，请先在应用中点「清除本地数据」。
 
-## Windows 本地构建版本
+## 画面与主题
 
-- **晴舟-纯代码.exe** 包含「水墨江湖」和「松林山居」。山峦、江岸、花枝、塔楼、舟影都由 Rust 绘制，无需背景图片。
-- **晴舟.exe** 额外包含「江南水乡」的白墙、石桥和灯笼。三个主题均由代码绘制，无需背景图片。
-
-## 高清画面
-
-放大窗口或按空格进入沉浸模式，画面会按窗口尺寸和系统显示缩放比例绘制。山水采用抗锯齿矢量路径，底景缓存最高 4096 × 2688，受设备纹理尺寸上限约束。天气、天光和水面反射按实际绘制区域逐帧计算。大窗口会占用更多显存。原有的「像素山居」偏好会自动对应到「松林山居」。
+「江南水乡」以矢量路径绘制街巷和石桥。「渲墨山水」使用内置的山水画，叠加随时间和天气变化的日月、云雾和水光。按空格可在预报界面和沉浸画面之间切换。
 
 ## 观天与画境
 
-- 点击右上角的月亮「暗色」切换到深色界面，点击同一位置的太阳「亮色」切回浅色。按钮显示下一次点击的效果。默认亮色，重启后沿用上次选择。同一画境的时段、季节和天气不变，切换时保留选中的日期和时辰。
-- 顶栏的富春江、黄山、漓江、庐山、孤山切换山水构图。改变实际预报地点，请点左上城市名或顶栏「设置」。
+- 点击右上角的月亮「暗色」切换到深色界面，点击同一位置的太阳「亮色」切回浅色。按钮显示下一次点击的效果。渲墨山水默认随当地昼夜切换。手动切换后，可在「画境」中点「随昼夜」恢复自动模式。同一画境的时段、季节和天气不变，切换时保留选中的日期和时辰。
+- 点击顶栏「孤山」可切到渲墨山水。改变实际预报地点，请点左上城市名或顶栏「设置」。
 - 点「画境」切换主题。全部主题可以手选春夏秋冬，或按预报地点月份自动切换，3 至 5 月为春，6 至 8 月为夏，9 至 11 月为秋，12 至 2 月为冬。切换季节保留实况，冬季是否下雪取决于天气。
 - 「十二时辰」从当前观测开始，每两小时取一个点，最多显示 12 个点。点「后四时辰」向后移动四个点。点击曲线下方的时辰或七日卡可查看详情。
 - 顶栏显示预报地点当地的日期和星期。「七日晴雨册页」按星期和公历月日排列，周六、周日用暖色标出。点选日期可查看农历和高低温。跨天后按日期匹配缓存，缺少预报的日期显示「—」。
@@ -94,7 +89,7 @@ tar -xzf qingzhou-0.1.2-linux-amd64.tar.gz
 - 共有 27 种天气预设。可比较少云、多云和阴天，细雨、阵雨和暴雨，小雪、阵雪和暴雪，或试试冰雹、冻雨、雨夹雪、浓雾、霾、浮尘、扬沙、沙尘暴、酷热和严寒。各预设组合不同的光照、粒子、遮蔽和水面效果。降雪越强，积雪越快，雨夹雪会让积雪消融。
 - 时光、天气和风力可以独立预览。预览只改变画面、配色和题诗，气温、风级和预报仍显示原始数据。点「恢复实况」或「退出预览」可同时退出这三项预览。主题和季节会保留，想让季节自动变化，请选「随月份」。
 - 实况模式使用已有的[和风天气实况](https://dev.qweather.com/docs/api/weather/weather-current/)数据。风速连续调节动画，风向影响横向漂移，阵风影响短时起伏。云量、降水强度、能见度影响云层、雨雪和远景。缺失字段按风级或天气类型估算。两次天气刷新之间由本地程序模拟动态变化，切换预览不会额外请求天气接口。
-- 想看流星，可在「水墨江湖」或「松林山居」里选「夜晚」和「晴」，单击左侧天空中部。等待片刻也会有流星自动划过。
+- 想看流星，可在「渲墨山水」里选「随昼夜」「夜晚」和「晴」，等待流星自动划过。
 - 点击或拖动河面产生涟漪。可点枝头，在江南水乡还可点灯笼。
 - 选“大雪”，等几秒让底边出现积雪。点击雪层弹起雪花，水平拖动扫雪。回暖或下雨后逐渐融化。积雪是视觉模拟，关闭程序后重置。
 - 空格切换沉浸模式，Esc 返回。雷雨预览含短暂闪光。
@@ -114,8 +109,8 @@ tar -xzf qingzhou-0.1.2-linux-amd64.tar.gz
 
 ```sh
 git push origin main
-git tag -a v0.1.3 -m "晴舟 v0.1.3"
-git push origin v0.1.3
+git tag -a v0.1.4 -m "晴舟 v0.1.4"
+git push origin v0.1.4
 ```
 
 工作流并行构建 5 个安装包，检查 Windows 安装和卸载、Linux ELF 架构与启动版本。两个 Linux 交叉编译目标用 QEMU 执行单元测试和 `--version`，图形界面还需在对应设备上验证。全部通过后发布五个安装包和 SHA256SUMS。仅发布任务拥有仓库写入权限，无需配置天气 Key 或个人 GitHub 令牌。
@@ -124,7 +119,7 @@ git push origin v0.1.3
 
 ### Linux
 
-在 Debian 系桌面中使用当前 Rust stable。下面的命令会生成默认三主题版并打包到 `dist/linux/`。在其他系统上可只执行 Cargo 命令，直接运行 `target/release/qingzhou`。建议在目标发行版上编译，较旧的系统库可能不兼容预编译包。
+在 Debian 系桌面中使用当前 Rust stable。下面的命令会生成晴舟并打包到 `dist/linux/`。在其他系统上可只执行 Cargo 命令，直接运行 `target/release/qingzhou`。建议在目标发行版上编译，较旧的系统库可能不兼容预编译包。
 
 ```sh
 sudo apt install build-essential pkg-config libssl-dev libxkbcommon-dev libwayland-dev libx11-dev libxkbcommon-x11-0 libvulkan1 libegl1 fonts-arphic-ukai fonts-noto-cjk fonts-liberation dpkg-dev
@@ -134,7 +129,7 @@ sh packaging/linux/build.sh
 ./target/release/qingzhou --verify-ui
 ```
 
-双主题版可用 `cargo build --release --locked --no-default-features` 构建。截图验证需在图形环境中运行，使用演示数据，无需天气凭据。
+截图验证需在图形环境中运行，使用演示数据，无需天气凭据。
 
 ### Windows
 
@@ -142,13 +137,15 @@ Windows x64 上使用 Rust stable MSVC 和 Visual Studio C++ Build Tools，运�
 
 ```powershell
 cargo build --release --locked
-cargo build --release --locked --no-default-features
+
 cargo test --release --locked
 cargo clippy --release --locked --all-targets -- -D warnings
 .\target\release\qingzhou.exe --verify-ui
 ```
 
-两条构建命令依次生成三主题版和双主题版，输出到同一个 target/release/qingzhou.exe，保留两版请在构建下一版前复制。最后一条使用演示状态，依次保存主界面、积雪、雨夜、设置、四季、松林山居、画境菜单、六个时段、雷雨、雪景、雨雾、多云、点击流星、换诗菜单、沉浸画面、秋日风力、特殊天气和风力菜单至 target/ui-0.png 到 ui-38.png 后退出。运行 `cargo run --release --locked --example wind` 可用相同的绘图代码在 target/wind 下导出 144 帧秋日风力对比图，按每秒 24 帧播放。可运行 `cargo run --release --locked --example light_grid` 将八张时光和天气截图汇总到 target/light-grid.png，整窗对比图保存为 target/themes.png。单元测试和截图无需 API Key。默认跳过外部诗词接口检查，可运行 `cargo test --release --locked live_poem -- --ignored` 请求一次写雪分类。另可手动执行 `cargo run --release --locked --example verify_weather` 检查本机账户，遵守刷新缓存，可能消耗请求额度，只打印预报数量和字段是否可用。加上 `-- --cache-only` 参数时仅检查本地天气缓存。
+构建结果位于 `target/release/qingzhou.exe`。使用 `--verify-ui` 导出界面截图，使用 `--verify-sumi` 导出渲墨山水截图，可附加 `--verify-dark` 查看暗色效果。截图保存在 target 目录中，使用演示数据，无需 API Key。
+
+运行 `cargo run --release --locked --example wind` 可用相同的绘图代码在 target/wind 下导出 144 帧秋日风力对比图，按每秒 24 帧播放。可运行 `cargo run --release --locked --example light_grid` 将八张时光和天气截图汇总到 target/light-grid.png，整窗对比图保存为 target/themes.png。单元测试和截图无需 API Key。默认跳过外部诗词接口检查，可运行 `cargo test --release --locked live_poem -- --ignored` 请求一次写雪分类。另可手动执行 `cargo run --release --locked --example verify_weather` 检查本机账户，遵守刷新缓存，可能消耗请求额度，只打印预报数量和字段是否可用。加上 `-- --cache-only` 参数时仅检查本地天气缓存。
 
 运行 `qingzhou.exe --verify-hd` 会在演示模式下开启 2560 × 1440 逻辑尺寸窗口，实际截图大小取决于显示缩放和窗口管理器。运行 `cargo run --release --locked --example hd_proof` 汇总高清截图和原尺寸局部细节。两个系统都可在截图命令后加 `--verify-dark` 输出暗色版本，使用单独的 dark 或 dark-hd 文件名前缀。
 
@@ -156,4 +153,4 @@ cargo clippy --release --locked --all-targets -- -D warnings
 
 Rust + Iced 0.14 + tiny-skia + wgpu。src/dashboard.rs 绘制水墨界面，src/palette.rs 管理面板配色，src/poetry.rs 管理随机题诗，src/landscape.rs 按主题、时令和山水构图生成底景，src/lighting.rs 计算太阳时段和色彩，src/scene.rs 管理积雪和交互，src/scene.wgsl 负责云、雨雪、光照、落叶和波纹。src/weather.rs 管理和风天气及定位，src/store.rs 和 src/store/ 管理两个系统的加密存储。
 
-两个版本均不嵌入背景底图，运行时也不调用图像生成服务。
+渲墨山水底图 assets/sumi.png 由 AI 辅助生成，编译时嵌入应用。运行时无需调用图像生成服务。
