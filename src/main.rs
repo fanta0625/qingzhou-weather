@@ -11,6 +11,7 @@ mod palette;
 mod poetry;
 mod scene;
 mod store;
+mod tray;
 mod ui;
 mod weather;
 use app::{App, Msg};
@@ -21,10 +22,10 @@ fn main() -> iced::Result {
         println!("qingzhou {version}");
         return Ok(());
     }
-    iced::application(App::boot, App::update, App::view)
+    iced::daemon(App::boot, App::update, App::view)
         .subscription(App::subscription)
         .title("晴舟   ·   四时江湖")
-        .theme(|a: &App| {
+        .theme(|a: &App, _| {
             if a.palette().light {
                 iced::Theme::Light
             } else {
@@ -36,22 +37,25 @@ fn main() -> iced::Result {
         } else {
             "Microsoft YaHei UI"
         }))
-        .window(iced::window::Settings {
-            size: if std::env::args().any(|s| s == "--verify-hd") {
-                iced::Size::new(2560., 1440.)
-            } else if std::env::args().any(|s| s == "--verify-sumi") {
-                iced::Size::new(1920., 1080.)
-            } else {
-                iced::Size::new(1100., 694.)
-            },
-            min_size: Some(iced::Size::new(920., 560.)),
-            position: iced::window::Position::Centered,
-            #[cfg(target_os = "linux")]
-            platform_specific: iced::window::settings::PlatformSpecific {
-                application_id: "qingzhou".into(),
-                ..Default::default()
-            },
-            ..Default::default()
-        })
         .run()
+}
+fn window_settings() -> iced::window::Settings {
+    iced::window::Settings {
+        exit_on_close_request: false,
+        size: if std::env::args().any(|s| s == "--verify-hd") {
+            iced::Size::new(2560., 1440.)
+        } else if std::env::args().any(|s| s == "--verify-sumi") {
+            iced::Size::new(1920., 1080.)
+        } else {
+            iced::Size::new(1100., 694.)
+        },
+        min_size: Some(iced::Size::new(920., 560.)),
+        position: iced::window::Position::Centered,
+        #[cfg(target_os = "linux")]
+        platform_specific: iced::window::settings::PlatformSpecific {
+            application_id: "qingzhou".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
 }

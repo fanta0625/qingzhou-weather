@@ -63,7 +63,7 @@ pub fn remove(file: &str) -> Result<()> {
     }
 }
 pub fn clear() -> Result<()> {
-    for file in [CACHE, ACCOUNT, BACKGROUND, USAGE] {
+    for file in [CACHE, ACCOUNT, BACKGROUND, USAGE, "tray.enc"] {
         remove(file)?;
     }
     #[cfg(target_os = "linux")]

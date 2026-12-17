@@ -1,5 +1,6 @@
 use crate::lighting::{Light, Period};
 use crate::limits::interval;
+use crate::tray::{Action, Tray};
 use crate::{
     atmosphere::{Atmosphere, Weather, Wind},
     scene::World,
@@ -22,6 +23,8 @@ use zeroize::{Zeroize, Zeroizing};
 pub enum Msg {
     Tick(Instant),
     CheckWindow,
+    PollTray,
+    CloseWindow(window::Id),
     Minimized(bool),
     Resize(f32, f32),
     Open,
@@ -98,6 +101,8 @@ pub struct App {
     last: Instant,
     next: i64,
     hourly: bool,
+    tray: Option<Tray>,
+    window: Option<window::Id>,
     verification: bool,
     verify_sumi: bool,
     hd: bool,
@@ -171,6 +176,8 @@ impl App {
             last: Instant::now(),
             next: now + remaining,
             hourly,
+            tray: None,
+            window: None,
             verification,
             verify_sumi: sumi,
             hd,
@@ -184,7 +191,68 @@ impl App {
         } else {
             Task::none()
         };
-        (app, task)
+        if !verification {
+            app.tray = Tray::new(&app.report, app.cached);
+        }
+        if app.tray.is_some() && std::env::args().any(|a| a == "--tray") {
+            app.minimized = true;
+            (app, task)
+        } else {
+            let open = app.show();
+            (app, Task::batch([open, task]))
+        }
+    }
+    fn show(&mut self) -> Task<Msg> {
+        self.minimized = false;
+        if let Some(id) = self.window {
+            return window::minimize(id, false).chain(window::gain_focus(id));
+        }
+        self.update_date();
+        self.update_light();
+        let (id, open) = window::open(crate::window_settings());
+        self.window = Some(id);
+        open.discard()
+    }
+    fn hide(&mut self) -> Task<Msg> {
+        self.minimized = true;
+        self.window
+            .take()
+            .map(window::close)
+            .unwrap_or_else(Task::none)
+    }
+    fn tray_action(&mut self, a: Action) -> Task<Msg> {
+        match a {
+            Action::Toggle if self.window.is_some() && !self.minimized => self.hide(),
+            Action::Show | Action::Toggle => self.show(),
+            Action::Refresh if self.configured => self.update(Msg::Refresh),
+            Action::Settings | Action::Refresh => {
+                let open = self.show();
+                if self.settings.is_some() {
+                    open
+                } else {
+                    Task::batch([open, self.update(Msg::Open)])
+                }
+            }
+            Action::Quit => iced::exit(),
+            #[cfg(target_os = "linux")]
+            Action::Lost => {
+                self.tray = None;
+                if self.window.is_none() {
+                    self.show()
+                } else {
+                    Task::none()
+                }
+            }
+            _ => {
+                if let Some(t) = &mut self.tray {
+                    if let Err(e) = t.change(a) {
+                        self.notice = e;
+                    }
+                    t.sync(&self.report, self.cached, self.loading);
+                }
+                Task::none()
+            }
+        }
     }
     pub fn subscription(&self) -> Subscription<Msg> {
         let mut list = vec![
@@ -205,6 +273,10 @@ impl App {
             }),
             iced::time::every(Duration::from_secs(2)).map(|_| Msg::CheckWindow),
         ];
+        list.push(window::close_requests().map(Msg::CloseWindow));
+        if self.tray.is_some() {
+            list.push(iced::time::every(Duration::from_millis(150)).map(|_| Msg::PollTray));
+        }
         if !self.minimized && (self.settings.is_none() || self.verification) {
             list.push(iced::time::every(Duration::from_millis(33)).map(Msg::Tick))
         }
@@ -360,7 +432,7 @@ impl App {
         }
         if !matches!(
             msg,
-            Msg::Tick(_) | Msg::Touch(..) | Msg::CheckWindow | Msg::Minimized(_)
+            Msg::PollTray | Msg::Tick(_) | Msg::Touch(..) | Msg::CheckWindow | Msg::Minimized(_)
         ) {
             self.drawing.clear()
         }
@@ -590,19 +662,35 @@ impl App {
                 }
             }
             Msg::Resize(w, h) => self.size = (w, h),
+            Msg::PollTray => {
+                if let Some(a) = self.tray.as_ref().and_then(Tray::poll) {
+                    return self.tray_action(a);
+                }
+            }
+            Msg::CloseWindow(id) if Some(id) == self.window => {
+                return if self.tray.as_ref().is_some_and(Tray::keep) {
+                    self.hide()
+                } else {
+                    iced::exit()
+                };
+            }
+            Msg::CloseWindow(_) => {}
             Msg::CheckWindow => {
-                return window::latest()
-                    .and_then(window::is_minimized)
-                    .map(|b| Msg::Minimized(b.unwrap_or(false)));
+                if let Some(t) = &mut self.tray {
+                    t.sync(&self.report, self.cached, self.loading);
+                }
+                if self.configured && Utc::now().timestamp() >= self.next {
+                    return self.refresh(false, false);
+                }
+                if let Some(id) = self.window {
+                    return window::is_minimized(id).map(|b| Msg::Minimized(b.unwrap_or(false)));
+                }
             }
             Msg::Minimized(b) => {
-                self.minimized = b;
-                if !b {
+                self.minimized = b || self.window.is_none();
+                if !self.minimized {
                     self.update_date();
                     self.update_light();
-                    if self.configured && Utc::now().timestamp() >= self.next {
-                        return self.refresh(false, false);
-                    }
                 }
             }
             Msg::Refresh => {

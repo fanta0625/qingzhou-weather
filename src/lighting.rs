@@ -63,7 +63,7 @@ fn ease(x: f32) -> f32 {
 
 // The day spans 0..1, night 1..2. The night midpoint maps to the same
 // color on both sides of midnight, including dates with a late sunset.
-fn solar_phase(hour: f32, sun: Solar) -> f32 {
+pub(crate) fn solar_phase(hour: f32, sun: Solar) -> f32 {
     let rise = sun.rise.unwrap_or(6.);
     let set = sun.set.unwrap_or(18.);
     let duration = (set - rise).rem_euclid(24.);

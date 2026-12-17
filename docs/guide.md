@@ -23,15 +23,15 @@ Windows 安装程序面向当前用户，默认安装到 `%LOCALAPPDATA%\Program
 在 Debian 13 或满足依赖的 Ubuntu 24.04 等系统中，进入下载目录执行以下命令。安装后也可从应用菜单启动「晴舟」。
 
 ```sh
-sudo apt install ./qingzhou_0.1.5_amd64.deb
+sudo apt install ./qingzhou_0.2.0_amd64.deb
 qingzhou
 ```
 
 本地运行 Linux 打包脚本还会生成便携压缩包，可以在具备运行库的桌面环境中解压运行。需要可用的 Vulkan 或 EGL/OpenGL 驱动、X11 或 Wayland、xkbcommon、CA 证书，以及文鼎 PL 楷体、Noto CJK 和 Liberation Serif 字体。Debian 系字体包为 `fonts-arphic-ukai fonts-noto-cjk fonts-liberation`。压缩包不内嵌字体、系统库或个人数据。
 
 ```sh
-tar -xzf qingzhou-0.1.5-linux-amd64.tar.gz
-./qingzhou-0.1.5-linux-amd64/qingzhou
+tar -xzf qingzhou-0.2.0-linux-amd64.tar.gz
+./qingzhou-0.2.0-linux-amd64/qingzhou
 ```
 
 下载发布页中的 SHA256SUMS 后，可在同一目录执行 `sha256sum -c --ignore-missing SHA256SUMS`。Windows 配置无法在 Linux 上直接解密。卸载 deb 可用 `sudo apt remove qingzhou`，若要同时删除个人数据，请先在应用中点「清除本地数据」。
@@ -114,8 +114,8 @@ tar -xzf qingzhou-0.1.5-linux-amd64.tar.gz
 
 ```sh
 git push origin main
-git tag -a v0.1.5 -m "晴舟 v0.1.5"
-git push origin v0.1.5
+git tag -a v0.2.0 -m "晴舟 v0.2.0"
+git push origin v0.2.0
 ```
 
 工作流并行构建 5 个安装包，检查 Windows 安装和卸载、Linux ELF 架构与启动版本。两个 Linux 交叉编译目标用 QEMU 执行单元测试和 `--version`，图形界面还需在对应设备上验证。全部通过后发布五个安装包和 SHA256SUMS。仅发布任务拥有仓库写入权限，无需配置天气 Key 或个人 GitHub 令牌。
@@ -161,3 +161,12 @@ Windows 打包时可运行 `./packaging/windows/build.ps1 -Arch x64 -BundleCurre
 Rust + Iced 0.14 + tiny-skia + wgpu。src/dashboard.rs 绘制水墨界面，src/palette.rs 管理面板配色，src/poetry.rs 管理随机题诗，src/landscape.rs 按主题、时令和山水构图生成底景，src/lighting.rs 计算太阳时段和色彩，src/scene.rs 管理积雪和交互，src/scene.wgsl 负责云、雨雪、光照、落叶和波纹。src/weather.rs 管理和风天气及定位，src/open_meteo.rs 接入 Open-Meteo，src/store.rs 和 src/store/ 管理两个系统的加密存储。
 
 渲墨山水底图 assets/sumi.png 由 AI 辅助生成，编译时嵌入应用。运行时无需调用图像生成服务。
+
+## 系统托盘
+
+Windows 通知区域和支持 StatusNotifierItem 的 Linux 桌面会显示晴舟图标。悬停可查看城市、天气、气温、今日温度范围和观测时间。数据源提供时还会显示体感、湿度和风力。提示取自主窗口共用的实况数据，预览和悬停都不会发起请求。
+
+- 单击图标显示或隐藏窗口。部分 Linux 面板会直接打开菜单，可选择「打开晴舟」。提示的排版和可见性由桌面面板决定。
+- 右键菜单可刷新天气、进入设置，在天气、温度数字和晴舟图标间切换。晴天图标按当地日出日落切换日月。
+- 默认关闭窗口后保留托盘，停止窗口动画，继续按设置自动刷新。取消「关闭时最小化到托盘」可恢复关闭即退出。要完全退出请选「退出晴舟」。
+- 「登录时自动启动」默认关闭。开启后登录时以 `--tray` 模式启动。没有可用托盘时会显示主窗口，关闭窗口即可退出。

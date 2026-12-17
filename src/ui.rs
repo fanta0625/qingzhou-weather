@@ -54,7 +54,7 @@ fn control(p: Palette, label: &str, msg: Msg, active: bool, compact: bool) -> El
         .into()
 }
 impl App {
-    pub fn view(&self) -> El<'_> {
+    pub fn view(&self, _: iced::window::Id) -> El<'_> {
         use crate::background::{Season, Theme as Art};
         use crate::lighting::Period;
         let p = self.palette();
