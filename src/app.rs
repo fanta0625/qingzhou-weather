@@ -251,9 +251,6 @@ impl App {
             self.drawing.clear();
         }
         let next = Light::at(hour, sun, self.period, self.world.sky);
-        if self.choice.theme == Theme::Sumi && !self.choice.sumi_manual {
-            self.world.bright = next.disk > 0.5;
-        }
         let previous = self.palette();
         let twilight = (next.stars > 0.) != (self.world.light.stars > 0.);
         self.world.light = next;
@@ -560,7 +557,6 @@ impl App {
                             self.world = World::default();
                             self.world.clear_view = self.shots >= 42;
                             self.choice.theme = Theme::Sumi;
-                            self.choice.sumi_manual = true;
                             self.choice.site = Site::Lu;
                             self.choice.season = Some(match self.shots {
                                 43 => Season::Spring,
@@ -574,7 +570,6 @@ impl App {
                                 42 => Period::Sunrise,
                                 43 => Period::Noon,
                                 45 => Period::Sunset,
-                                39 if self.choice.dark => Period::Night,
                                 _ => Period::Morning,
                             });
                             self.preview = Some(match self.shots {

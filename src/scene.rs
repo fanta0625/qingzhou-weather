@@ -247,7 +247,12 @@ impl shader::Program<Msg> for World {
             self.scene.season as u8 as f32,
             self.air.weather as u16 as f32,
         ];
-        values.extend([l.x, l.y, l.stars, bounds.width / bounds.height.max(1.)]);
+        let orbit_x = if self.scene.theme == Theme::Sumi {
+            l.phase
+        } else {
+            l.x
+        };
+        values.extend([orbit_x, l.y, l.stars, bounds.width / bounds.height.max(1.)]);
         for (color, extra) in [
             (l.zenith, self.air.clouds),
             (l.horizon, self.air.veil),

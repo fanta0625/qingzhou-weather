@@ -23,15 +23,15 @@ Windows 安装程序面向当前用户，默认安装到 `%LOCALAPPDATA%\Program
 在 Debian 13 或满足依赖的 Ubuntu 24.04 等系统中，进入下载目录执行以下命令。安装后也可从应用菜单启动「晴舟」。
 
 ```sh
-sudo apt install ./qingzhou_0.1.4_amd64.deb
+sudo apt install ./qingzhou_0.1.5_amd64.deb
 qingzhou
 ```
 
 本地运行 Linux 打包脚本还会生成便携压缩包，可以在具备运行库的桌面环境中解压运行。需要可用的 Vulkan 或 EGL/OpenGL 驱动、X11 或 Wayland、xkbcommon、CA 证书，以及文鼎 PL 楷体、Noto CJK 和 Liberation Serif 字体。Debian 系字体包为 `fonts-arphic-ukai fonts-noto-cjk fonts-liberation`。压缩包不内嵌字体、系统库或个人数据。
 
 ```sh
-tar -xzf qingzhou-0.1.4-linux-amd64.tar.gz
-./qingzhou-0.1.4-linux-amd64/qingzhou
+tar -xzf qingzhou-0.1.5-linux-amd64.tar.gz
+./qingzhou-0.1.5-linux-amd64/qingzhou
 ```
 
 下载发布页中的 SHA256SUMS 后，可在同一目录执行 `sha256sum -c --ignore-missing SHA256SUMS`。Windows 配置无法在 Linux 上直接解密。卸载 deb 可用 `sudo apt remove qingzhou`，若要同时删除个人数据，请先在应用中点「清除本地数据」。
@@ -42,7 +42,7 @@ tar -xzf qingzhou-0.1.4-linux-amd64.tar.gz
 
 ## 观天与画境
 
-- 点击右上角的月亮「暗色」切换到深色界面，点击同一位置的太阳「亮色」切回浅色。按钮显示下一次点击的效果。渲墨山水默认随当地昼夜切换。手动切换后，可在「画境」中点「随昼夜」恢复自动模式。同一画境的时段、季节和天气不变，切换时保留选中的日期和时辰。
+- 在「渲墨山水」中，右上角的亮色和暗色分别对应「素宣淡墨」与「青黛浓墨」。两套风格都随预报地点的日出日落调整光照。白天太阳从左向右移动，夜晚画面变暗，月亮按日落至日出的时间从左向右移动。月亮轨迹为艺术模拟。切换风格保留时段、季节和天气。
 - 点击顶栏「孤山」可切到渲墨山水。改变实际预报地点，请点左上城市名或顶栏「设置」。
 - 点「画境」切换主题。全部主题可以手选春夏秋冬，或按预报地点月份自动切换，3 至 5 月为春，6 至 8 月为夏，9 至 11 月为秋，12 至 2 月为冬。切换季节保留实况，冬季是否下雪取决于天气。
 - 「十二时辰」从当前观测开始，每两小时取一个点，最多显示 12 个点。点「后四时辰」向后移动四个点。点击曲线下方的时辰或七日卡可查看详情。
@@ -94,7 +94,7 @@ tar -xzf qingzhou-0.1.4-linux-amd64.tar.gz
 - 共有 27 种天气预设。可比较少云、多云和阴天，细雨、阵雨和暴雨，小雪、阵雪和暴雪，或试试冰雹、冻雨、雨夹雪、浓雾、霾、浮尘、扬沙、沙尘暴、酷热和严寒。各预设组合不同的光照、粒子、遮蔽和水面效果。降雪越强，积雪越快，雨夹雪会让积雪消融。
 - 时光、天气和风力可以独立预览。预览只改变画面、配色和题诗，气温、风级和预报仍显示原始数据。点「恢复实况」或「退出预览」可同时退出这三项预览。主题和季节会保留，想让季节自动变化，请选「随月份」。
 - 实况模式使用 Open-Meteo 或[和风天气实况](https://dev.qweather.com/docs/api/weather/weather-current/)数据。风速连续调节动画，风向影响横向漂移，阵风影响短时起伏。云量、降水强度、能见度影响云层、雨雪和远景。缺失字段按风级或天气类型估算。两次天气刷新之间由本地程序模拟动态变化，切换预览不会额外请求天气接口。
-- 想看流星，可在「渲墨山水」里选「随昼夜」「夜晚」和「晴」，等待流星自动划过。
+- 想看流星，可在「渲墨山水」里选「夜晚」和「晴」，等待流星自动划过。
 - 点击或拖动河面产生涟漪。可点枝头，在江南水乡还可点灯笼。
 - 选“大雪”，等几秒让底边出现积雪。点击雪层弹起雪花，水平拖动扫雪。回暖或下雨后逐渐融化。积雪是视觉模拟，关闭程序后重置。
 - 空格切换沉浸模式，Esc 返回。雷雨预览含短暂闪光。
@@ -114,8 +114,8 @@ tar -xzf qingzhou-0.1.4-linux-amd64.tar.gz
 
 ```sh
 git push origin main
-git tag -a v0.1.4 -m "晴舟 v0.1.4"
-git push origin v0.1.4
+git tag -a v0.1.5 -m "晴舟 v0.1.5"
+git push origin v0.1.5
 ```
 
 工作流并行构建 5 个安装包，检查 Windows 安装和卸载、Linux ELF 架构与启动版本。两个 Linux 交叉编译目标用 QEMU 执行单元测试和 `--version`，图形界面还需在对应设备上验证。全部通过后发布五个安装包和 SHA256SUMS。仅发布任务拥有仓库写入权限，无需配置天气 Key 或个人 GitHub 令牌。
@@ -148,7 +148,7 @@ cargo clippy --release --locked --all-targets -- -D warnings
 .\target\release\qingzhou.exe --verify-ui
 ```
 
-Windows 打包时可运行 `./packaging/windows/build.ps1 -Arch x64 -BundleCurrentAccount`，从当前用户已保存的配置读取 Host 和 Key。仅凭据随程序分发，个人城市和缓存不会打包。内置 Key 可从客户端与构建缓存中提取，所有使用该 Key 的请求共享服务商额度和限流。普通构建不读取本机账户。
+Windows 打包时可运行 `./packaging/windows/build.ps1 -Arch x64 -BundleCurrentAccount`，从当前用户已保存的配置读取 Host 和 Key。默认仍使用 Open-Meteo，切换到和风天气时可使用内置凭据。仅凭据随程序分发，个人城市和缓存不会打包。内置 Key 可从客户端与构建缓存中提取，所有使用该 Key 的请求共享服务商额度和限流。普通构建不读取本机账户。
 
 构建结果位于 `target/release/qingzhou.exe`。使用 `--verify-ui` 导出界面截图，使用 `--verify-sumi` 导出渲墨山水截图，可附加 `--verify-dark` 查看暗色效果。截图保存在 target 目录中，使用演示数据，无需 API Key。
 

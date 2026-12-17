@@ -156,19 +156,6 @@ impl App {
                     space().width(14),
                     pill(p, "恢复实况", Msg::Live, false),
                     space().width(Fill),
-                    if self.choice.theme == Art::Sumi {
-                        pill(
-                            p,
-                            "随昼夜",
-                            Msg::Art(crate::background::Choice {
-                                sumi_manual: false,
-                                ..self.choice
-                            }),
-                            !self.choice.sumi_manual,
-                        )
-                    } else {
-                        space().width(0).into()
-                    },
                     pill(p, "收起", Msg::Menu, false)
                 ]
                 .align_y(Alignment::Center),
@@ -370,11 +357,7 @@ impl App {
         } else if !f.warning.is_empty() {
             f.warning
         } else if f.confirm {
-            if crate::weather::bundled_account().is_some() {
-                "清除本地设置后，将用内置账户重新定位并获取天气。"
-            } else {
-                "清除本地配置和缓存后，Open-Meteo 将重新定位。"
-            }
+            "清除本地配置和缓存后，Open-Meteo 将重新定位。"
         } else {
             "空格切换沉浸模式   ·   Esc 返回"
         };

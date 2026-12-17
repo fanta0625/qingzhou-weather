@@ -59,8 +59,6 @@ pub struct Choice {
     pub site: Site,
     #[serde(default)]
     pub dark: bool,
-    #[serde(default)]
-    pub sumi_manual: bool,
 }
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Site {
@@ -147,7 +145,6 @@ mod tests {
                     season: Some(season),
                     site: Site::Lu,
                     dark: true,
-                    sumi_manual: false,
                 };
                 assert_eq!(choice.resolve(-36000).season, season);
                 assert_eq!(

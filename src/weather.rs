@@ -52,14 +52,14 @@ impl Account {
     }
 }
 // A saved account always takes precedence over the distributor's defaults.
-pub fn bundled_account() -> Option<Account> {
+fn bundled_account() -> Option<Account> {
     let host = host(option_env!("QINGZHOU_DEFAULT_HOST")?).ok()?;
     let key = option_env!("QINGZHOU_DEFAULT_KEY")?.trim();
     if key.len() > 256 || key.is_empty() || !key.bytes().all(|b| b.is_ascii_graphic()) {
         return None;
     }
     Some(Account {
-        open_meteo: false,
+        open_meteo: true,
         host,
         key: key.to_owned(),
         auto: true,

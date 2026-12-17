@@ -170,12 +170,15 @@ fn scroll(uv:vec2f, pos:vec2f, field:f32, foam:f32, wish:vec3f, flash:f32)->vec3
     let grain=hash(floor(st*1200.))-0.5;
     let pulp=noise(st*153.)+0.45*noise(st*391.)-0.725;
     let visible=select(0.,select(1.,1.-smoothstep(0.12,0.91,p.zenith.w),sky==1),sky<=1);
-    let arc=clamp((p.orbit.x-0.32)/0.36,0.,1.);
+    let daylight=p.orbit.x<1.;
+    let arc=fract(p.orbit.x);
+    let style=p.ui.z;
+    let light=p.world.y;
     let noon=sin(arc*3.141593);
     let evening=smoothstep(0.54,0.98,arc);
     let morning=1.-smoothstep(0.24,0.49,arc);
 
-    let sun=vec2f(mix(0.48+0.13*arc,0.46+0.10*arc,panel),0.255-0.112*noon+panel*(0.135+0.053*noon));
+    let sun=vec2f(mix(0.19+0.62*arc,0.29+0.42*arc,panel),0.255-0.112*noon+panel*(0.135+0.053*noon));
     let v=st-sun*unit;
     let r=length(v);
     let radius=(0.091-0.014*noon)*(1.-0.14*panel);
@@ -193,6 +196,12 @@ fn scroll(uv:vec2f, pos:vec2f, field:f32, foam:f32, wish:vec3f, flash:f32)->vec3
     let warm=vec3f(1.,0.81,0.56);
     var day=base*mix(vec3f(0.74,0.81,0.88),vec3f(1.),visible);
     day=mix(day,vec3f(luma)*warm,evening*0.36*fade);
+    let darkDay=base*vec3f(0.42,0.54,0.62)+vec3f(0.03,0.04,0.055);
+    day=mix(darkDay,day,style);
+    var night=base*mix(vec3f(0.16,0.24,0.34),vec3f(0.39,0.48,0.59),style)+vec3f(0.012,0.024,0.045);
+    let skyWash=mix(night,day,light);
+    day=skyWash;
+    night=skyWash;
     let halo=exp(-0.48*d*d)*(0.86+0.28*field+0.15*pulp);
     let tint=mix(vec3f(1.,0.48,0.34),vec3f(1.,0.60,0.25),evening);
     day=mix(day,tint,halo*(0.30*morning+0.58*evening)*visible);
@@ -211,14 +220,15 @@ fn scroll(uv:vec2f, pos:vec2f, field:f32, foam:f32, wish:vec3f, flash:f32)->vec3
     day=mix(day,vec3f(0.31,0.33,0.36)+evening*0.09,wash*(0.48+0.31*evening));
     let glint=exp(-abs(v.x)*17.)*lake*(1.-boat)*luma*noise(st*vec2f(36.,460.)+vec2f(0.,t*0.7));
     day+=mix(vec3f(0.22,0.075,0.025),vec3f(0.24,0.19,0.11),1.-morning)*glint*visible;
-    var night=base*vec3f(0.26,0.34,0.46)+vec3f(0.012,0.024,0.045);
+
     let moon=vec3f(1.,0.95,0.81);
     let phase=6.2831853*p.ui.w;
     let normal=v/radius;
     let lit=dot(vec2f(normal.x,sqrt(max(0.,1.-dot(normal,normal)))),vec2f(-sin(phase),-cos(phase)));
-    night+=moon*visible*(0.15*halo+disk*0.72*smoothstep(-0.05,0.05,lit))*(1.-wash*0.8);
-    night+=(stars(uv,t)*0.48+meteor(uv,t)+wish)*visible*(1.-smoothstep(0.12,0.39,coord.y))*(1.-disk);
-    var c=mix(night,day,p.ui.z)+grain*0.016+pulp*0.012;
+    night+=moon*visible*(0.13*halo+0.16*rim+disk*0.72*smoothstep(-0.05,0.05,lit))*(1.-wash*0.8);
+    night+=moon*glint*visible*0.24;
+    night+=(stars(uv,t)*0.48+meteor(uv,t)+wish)*p.orbit.z*visible*(1.-smoothstep(0.12,0.39,coord.y))*(1.-disk);
+    var c=select(night,day,daylight)+grain*0.016+pulp*0.012;
     c+=foam*lake*0.14;
     if flash>0. { c+=flash*vec3f(0.61,0.68,0.8)*(0.21+flashStroke(uv,floor((t+7.)/9.))); }
     return c;

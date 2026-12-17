@@ -73,7 +73,9 @@ impl Palette {
         } else {
             (0x15191b, 0xf4eddf, 0xff8067, 0xe1d7c6)
         };
-        let paper = mix(hex(paper), atmosphere, 0.025);
+        let night_paper = if light { 0xbac9d4 } else { 0x090f1c };
+        let paper = mix(mix(hex(night_paper), hex(paper), l.day), atmosphere, 0.025);
+        let red = if light && l.day < 0.6 { 0x782319 } else { red };
         let ink = hex(ink);
         Self {
             paper,
@@ -85,8 +87,8 @@ impl Palette {
             selected: mix(paper, hex(red), 0.08),
             rule: mix(paper, ink, 0.17),
             curve: hex(curve),
-            reflection: mix(ink, atmosphere, 0.23),
-            secondary: mix(ink, paper, 0.26),
+            reflection: mix(ink, atmosphere, 0.16),
+            secondary: mix(ink, paper, 0.18),
         }
     }
     /// Pale porcelain, blue-green ink and a cinnabar seal, even after sunset.

@@ -287,7 +287,7 @@ fn header(g: &mut Brush, a: &App) {
     }
     if a.choice.theme == Art::Sumi {
         let (x, y) = (68., 43.);
-        if g.p.light {
+        if a.world.light.phase < 1. {
             g.dot(x, y - 4., 13., SEAL);
         } else {
             g.dot(x, y, 18., RED);
@@ -322,7 +322,7 @@ fn header(g: &mut Brush, a: &App) {
             if g.p.light {
                 "素宣淡墨"
             } else {
-                "夜山泼墨"
+                "青黛浓墨"
             },
         );
     } else {
@@ -388,7 +388,10 @@ fn header(g: &mut Brush, a: &App) {
         &switch,
         Stroke::default().with_width(g.k).with_color(g.p.rule),
     );
-    if g.p.light {
+    if a.choice.theme == Art::Sumi {
+        g.dot(1538., 47., 11., g.p.ink);
+        g.dot(1538., 47., 6., g.p.paper);
+    } else if g.p.light {
         g.dot(1538., 47., 11., g.p.ink);
         g.dot(1543., 43., 9.5, g.p.selected);
     } else {
@@ -889,7 +892,6 @@ impl Board<'_> {
         if (1504.0..1626.).contains(&x) && (18.0..76.).contains(&y) {
             return Some(Msg::Art(Choice {
                 dark: a.world.bright,
-                sumi_manual: a.choice.theme == Art::Sumi || a.choice.sumi_manual,
                 ..a.choice
             }));
         }

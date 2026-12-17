@@ -106,6 +106,8 @@ fn solar_phase(hour: f32, sun: Solar) -> f32 {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Light {
+    /// 0..1 sunrise to sunset, 1..2 sunset to sunrise.
+    pub phase: f32,
     pub day: f32,
     pub disk: f32,
     pub stars: f32,
@@ -174,6 +176,7 @@ impl Light {
         let moon = (days / 29.53059).rem_euclid(1.);
         let arc = s.clamp(0., 1.);
         Self {
+            phase: p,
             day,
             disk: ease(s.min(1. - s) / 0.009),
             stars,
@@ -192,6 +195,15 @@ impl Light {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sumi_orbits_progress_across_midnight() {
+        let phase = |h| Light::at(h, Solar::daylight(7., 17.), None, Sky::Clear).phase;
+        assert_eq!(phase(7.), 0.);
+        assert_eq!(phase(12.), 0.5);
+        assert_eq!(phase(17.), 1.);
+        let samples = [17., 20., 23.99, 0., 3., 6.99].map(phase);
+        assert!(samples.windows(2).all(|p| p[1] > p[0] && p[1] < 2.));
+    }
     #[test]
     fn civil_twilight_and_solar_noon() {
         let s = Solar {
