@@ -11,9 +11,10 @@ fn main() -> Result<(), &'static str> {
         store::load::<weather::Report>(store::CACHE)?.ok_or("no cached report")?
     } else {
         let rt = tokio::runtime::Runtime::new().map_err(|_| "runtime unavailable")?;
-        rt.block_on(weather::fetch(false, false))?
+        let manual = std::env::args().any(|v| v == "--manual");
+        rt.block_on(weather::fetch(false, manual))?
     };
-    let today = (chrono::Utc::now() + chrono::TimeDelta::seconds(r.offset as i64)).date_naive();
+    let today = r.local_now().date_naive();
     let s = r.solar(today);
     println!(
         "current day: civil_dawn={} sunrise={} solar_noon={} sunset={} civil_dusk={}",

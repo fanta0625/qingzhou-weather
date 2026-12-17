@@ -1,5 +1,6 @@
 param(
-    [ValidateSet("x64", "x86")][string]$Arch = "x64"
+    [ValidateSet("x64", "x86")][string]$Arch = "x64",
+    [switch]$BundleCurrentAccount
 )
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "../..")
@@ -14,8 +15,32 @@ $cpu = if ($Arch -eq "x64") { "x86_64" } else { "i686" }
 $target = "$cpu-pc-windows-msvc"
 rustup target add $target
 if ($LASTEXITCODE) { throw "rustup target add failed" }
-cargo build --release --locked --target $target
-if ($LASTEXITCODE) { throw "cargo build failed" }
+$previousHost = $env:QINGZHOU_DEFAULT_HOST
+$previousKey = $env:QINGZHOU_DEFAULT_KEY
+try {
+    if ($BundleCurrentAccount) {
+        Add-Type -AssemblyName System.Security
+        $file = Join-Path $env:LOCALAPPDATA "Qingzhou/account.dpapi"
+        $plain = [Security.Cryptography.ProtectedData]::Unprotect(
+            [IO.File]::ReadAllBytes($file), $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+        try {
+            $account = [Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json
+            if ($account.host -notmatch '^[a-z0-9.-]+\.qweatherapi\.com$' -or $account.key -notmatch '^[!-~]{1,256}$') {
+                throw "Invalid saved weather account"
+            }
+            $env:QINGZHOU_DEFAULT_HOST = $account.host
+            $env:QINGZHOU_DEFAULT_KEY = $account.key
+        } finally {
+            [Array]::Clear($plain, 0, $plain.Length)
+            $account = $null
+        }
+    }
+    cargo build --release --locked --target $target
+    if ($LASTEXITCODE) { throw "cargo build failed" }
+} finally {
+    $env:QINGZHOU_DEFAULT_HOST = $previousHost
+    $env:QINGZHOU_DEFAULT_KEY = $previousKey
+}
 cargo test --release --locked --target $target --bin qingzhou
 if ($LASTEXITCODE) { throw "cargo test failed" }
 

@@ -453,7 +453,7 @@ fn painting(g: &mut Brush, a: &App) {
         )
     }
     let wind = format!("{}{}", d.direction, value(d.scale, "级"));
-    let when = branch(hour_of(&cur.label));
+    let when = branch(hour_of(&a.local_time));
     g.small(
         46.,
         202.,
@@ -478,7 +478,18 @@ fn painting(g: &mut Brush, a: &App) {
     } else if r.fetched == 0 {
         "演示数据".to_owned()
     } else {
-        format!("{} {}", if a.cached { "缓存" } else { "更新" }, r.observed)
+        format!(
+            "当地 {}  ·  {} {}",
+            a.local_time,
+            if a.cached {
+                "缓存"
+            } else if r.is_open_meteo() {
+                "预报"
+            } else {
+                "观测"
+            },
+            r.observed
+        )
     };
     g.ink(46., 237., 17., g.p.reflection, tag);
     if !a.notice.is_empty() {
@@ -858,7 +869,11 @@ fn foot(g: &mut Brush, a: &App) {
             1026.,
             15.,
             g.p.secondary,
-            format!("和风天气  {}", a.report.credits.join("  ")),
+            if a.report.is_open_meteo() {
+                a.report.credits.join(" · ")
+            } else {
+                format!("和风天气  {}", a.report.credits.join("  "))
+            },
         )
     }
 }

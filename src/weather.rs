@@ -6,8 +6,14 @@ use serde_json::Value;
 use std::time::Duration;
 use zeroize::Zeroize;
 
+#[path = "open_meteo.rs"]
+mod open_meteo;
+
 #[derive(Serialize, Deserialize)]
 pub struct Account {
+    // Pre-0.1.4 accounts were always QWeather.
+    #[serde(default)]
+    pub open_meteo: bool,
     pub host: String,
     pub key: String,
     pub auto: bool,
@@ -15,14 +21,51 @@ pub struct Account {
     #[serde(default)]
     pub hourly: bool,
 }
-impl Account {
-    pub fn query(&self) -> String {
-        if self.auto {
-            "ip:".into()
-        } else {
-            format!("city:{}", self.city)
+impl Default for Account {
+    fn default() -> Self {
+        Self {
+            open_meteo: true,
+            host: String::new(),
+            key: String::new(),
+            auto: true,
+            city: String::new(),
+            hourly: true,
         }
     }
+}
+impl Account {
+    pub fn load() -> Result<Option<Self>> {
+        Ok(Some(
+            store::load(store::ACCOUNT)?
+                .or_else(bundled_account)
+                .unwrap_or_default(),
+        ))
+    }
+
+    pub fn query(&self) -> String {
+        let prefix = if self.open_meteo { "open-meteo:" } else { "" };
+        if self.auto {
+            format!("{prefix}auto:")
+        } else {
+            format!("{prefix}city:{}", self.city)
+        }
+    }
+}
+// A saved account always takes precedence over the distributor's defaults.
+pub fn bundled_account() -> Option<Account> {
+    let host = host(option_env!("QINGZHOU_DEFAULT_HOST")?).ok()?;
+    let key = option_env!("QINGZHOU_DEFAULT_KEY")?.trim();
+    if key.len() > 256 || key.is_empty() || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        return None;
+    }
+    Some(Account {
+        open_meteo: false,
+        host,
+        key: key.to_owned(),
+        auto: true,
+        city: String::new(),
+        hourly: true,
+    })
 }
 impl Drop for Account {
     fn drop(&mut self) {
@@ -57,7 +100,17 @@ pub struct Place {
     lon: f64,
     query: String,
     located: i64,
+    #[serde(default)]
+    tz: Option<chrono_tz::Tz>,
     credits: Vec<String>,
+}
+impl Place {
+    fn local(&self, time: DateTime<FixedOffset>) -> DateTime<FixedOffset> {
+        match self.tz {
+            Some(zone) => time.with_timezone(&zone).fixed_offset(),
+            None => time,
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Hour {
@@ -204,6 +257,7 @@ impl Report {
                 lon: 115.98,
                 query: "".into(),
                 located: 0,
+                tz: None,
                 credits: vec![],
             },
             fetched: 0,
@@ -255,8 +309,15 @@ impl Report {
             },
         }
     }
+    pub fn is_open_meteo(&self) -> bool {
+        self.place.query.starts_with("open-meteo:")
+    }
     pub fn matches(&self, a: &Account) -> bool {
         self.place.query == a.query() && !self.hours.is_empty() && self.fetched > 0
+    }
+    pub fn local_now(&self) -> DateTime<FixedOffset> {
+        let offset = FixedOffset::east_opt(self.offset).unwrap_or(chrono::Offset::fix(&Utc));
+        self.place.local(Utc::now().with_timezone(&offset))
     }
     pub fn remaining(&self, now: i64, interval: i64) -> i64 {
         let age = now - self.fetched;
@@ -279,6 +340,11 @@ impl Report {
         if self.fetched == 0 {
             return Solar::daylight(self.sunrise, self.sunset);
         }
+        if self.is_open_meteo()
+            && let Some(daily) = &self.daily_cache
+        {
+            return open_meteo::solar(&self.place, &daily.data, date);
+        }
         if let Some(days) = self
             .daily_cache
             .as_ref()
@@ -289,8 +355,9 @@ impl Report {
                 let start = time(&day["forecastStartTime"])
                     .or_else(|_| time(&astro["sunrise"]))
                     .or_else(|_| time(&astro["sunset"]));
-                if start.is_ok_and(|d| d.date_naive() == date) {
-                    let get = |key: &str| time(&astro[key]).ok().map(|d| clock(&d));
+                if start.is_ok_and(|d| self.place.local(d).date_naive() == date) {
+                    let get =
+                        |key: &str| time(&astro[key]).ok().map(|d| clock(&self.place.local(d)));
                     return Solar {
                         dawn: get("civilDawn"),
                         rise: get("sunrise"),
@@ -353,10 +420,36 @@ fn point(lat: f64, lon: f64) -> Result<(f64, f64)> {
     }
 }
 fn ip_coordinates(v: &Value) -> Result<(f64, f64)> {
+    if let Some(loc) = v["loc"].as_str() {
+        let (lat, lon) = loc.split_once(',').ok_or(IP_ERROR)?;
+        return point(
+            lat.parse().map_err(|_| IP_ERROR)?,
+            lon.parse().map_err(|_| IP_ERROR)?,
+        );
+    }
     if v["success"] != true {
         return Err(IP_ERROR);
     }
     point(number(&v["latitude"])?, number(&v["longitude"])?)
+}
+fn public_ip(v: &Value) -> Result<String> {
+    let ip = v["ip"].as_str().ok_or(IP_ERROR)?.trim();
+    use std::net::IpAddr;
+    let addr = ip.parse::<IpAddr>().map_err(|_| IP_ERROR)?.to_canonical();
+    let private = match addr {
+        IpAddr::V4(v) => {
+            v.is_private()
+                || v.is_link_local()
+                || v.is_broadcast()
+                || v.octets()[0] == 0
+                || matches!(v.octets(), [100, 64..=127, _, _])
+        }
+        IpAddr::V6(v) => v.is_unique_local() || v.is_unicast_link_local(),
+    };
+    if private || addr.is_loopback() || addr.is_multicast() || addr.is_unspecified() {
+        return Err(IP_ERROR);
+    }
+    Ok(addr.to_string())
 }
 fn status(code: u16) -> &'static str {
     match code {
@@ -392,28 +485,99 @@ async fn get(req: reqwest::RequestBuilder) -> Result<Value> {
     }
     Ok(v)
 }
-async fn charged(req: reqwest::RequestBuilder) -> Result<Value> {
-    crate::limits::reserve()?;
+async fn weather_request(req: reqwest::RequestBuilder, manual: bool) -> Result<Value> {
+    if !manual {
+        crate::limits::reserve()?;
+    }
     get(req).await
 }
-async fn locate(client: &Client, a: &Account, query: String) -> Result<Place> {
-    // The IP service receives neither QWeather credentials nor a specified IP.
-    let ip = if a.auto {
-        let v = get(client
-            .get("https://ipwho.is/")
-            .timeout(Duration::from_secs(6)))
-        .await
-        .map_err(|_| IP_ERROR)?;
-        Some(ip_coordinates(&v).map_err(|_| IP_ERROR)?)
-    } else {
+#[cfg(windows)]
+async fn system_coordinates() -> Option<(f64, f64)> {
+    tokio::task::spawn_blocking(|| {
+        use windows::{
+            Devices::Geolocation::{Geolocator, PositionAccuracy},
+            Foundation::TimeSpan,
+        };
+        let locator = Geolocator::new().ok()?;
+        locator.SetDesiredAccuracy(PositionAccuracy::High).ok()?;
+        let seconds = |n: i64| TimeSpan {
+            Duration: n * 10_000_000i64,
+        };
+        let position = locator
+            .GetGeopositionAsyncWithAgeAndTimeout(seconds(60), seconds(6))
+            .ok()?
+            .get()
+            .ok()?;
+        let coord = position.Coordinate().ok()?;
+        if coord.Accuracy().ok()? > 10_000. {
+            return None;
+        }
+        let pos = coord.Point().ok()?.Position().ok()?;
+        point(pos.Latitude, pos.Longitude).ok()
+    })
+    .await
+    .ok()
+    .flatten()
+}
+#[cfg(not(windows))]
+async fn system_coordinates() -> Option<(f64, f64)> {
+    None
+}
+
+async fn auto_position(client: &Client) -> Result<((f64, f64), String)> {
+    if let Some(coords) = system_coordinates().await {
+        return Ok((coords, "当前位置".into()));
+    }
+    let public = get(client
+        .get("https://api64.ipify.org")
+        .query(&[("format", "json")])
+        .timeout(Duration::from_secs(5)))
+    .await
+    .ok()
+    .and_then(|v| public_ip(&v).ok());
+    let urls = public.map_or_else(
+        || {
+            vec![
+                "https://ipwho.is/".to_owned(),
+                "https://ipinfo.io/json".to_owned(),
+            ]
+        },
+        |ip| {
+            vec![
+                format!("https://ipwho.is/{ip}"),
+                format!("https://ipinfo.io/{ip}/json"),
+            ]
+        },
+    );
+    for url in urls {
+        if let Ok(v) = get(client.get(url).timeout(Duration::from_secs(5))).await
+            && let Ok(coords) = ip_coordinates(&v)
+        {
+            let name = v["city"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or("IP 定位");
+            return Ok((coords, name.into()));
+        }
+    }
+    Err(IP_ERROR)
+}
+
+async fn locate(client: &Client, a: &Account, query: String, manual: bool) -> Result<Place> {
+    // Windows can provide a more precise device position. Other platforms use
+    // the public egress IP explicitly, so private LAN addresses never escape.
+    let coordinates = if !a.auto {
         None
+    } else {
+        Some(auto_position(client).await?.0)
     };
-    let location = ip
+    let location = coordinates
         .map(|(lat, lon)| format!("{lon:.2},{lat:.2}"))
         .unwrap_or_else(|| a.city.clone());
-    let v = charged(
+    let v = weather_request(
         request(client, a, "geo/v2/city/lookup")?
             .query(&[("location", location.as_str()), ("number", "1")]),
+        manual,
     )
     .await?;
     let loc = &v["location"][0];
@@ -424,8 +588,9 @@ async fn locate(client: &Client, a: &Account, query: String) -> Result<Place> {
     } else {
         name.to_owned()
     };
-    let (lat, lon) = match ip {
-        Some(p) => p,
+    let (lat, lon) = match coordinates {
+        // Only retain the precision used in requests, including in the encrypted cache.
+        Some((lat, lon)) => ((lat * 100.).round() / 100., (lon * 100.).round() / 100.),
         None => point(number(&loc["lat"])?, number(&loc["lon"])?)?,
     };
     let mut credits = vec![];
@@ -436,6 +601,7 @@ async fn locate(client: &Client, a: &Account, query: String) -> Result<Place> {
         lon,
         query,
         located: Utc::now().timestamp(),
+        tz: loc["tz"].as_str().and_then(|tz| tz.parse().ok()),
         credits,
     })
 }
@@ -448,39 +614,8 @@ fn speed(v: &Value) -> Option<f32> {
     }
     .filter(|s| s.is_finite() && *s >= 0.)
 }
-fn details(now: &Value, daily: &Value, date: DateTime<FixedOffset>) -> Details {
-    let int = |v: &Value| number(v).ok().map(|v| v.round() as i32);
-    let astro = &daily["days"][0]["astro"];
-    let hhmm = |v: &Value| time(v).ok().map(|d| d.format("%H:%M").to_string());
-    let days = daily["days"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .take(7)
-        .map(|v| {
-            let c = &v["daytime"]["condition"];
-            Day {
-                date: time(&v["forecastStartTime"])
-                    .or_else(|_| time(&v["astro"]["sunrise"]))
-                    .or_else(|_| time(&v["astro"]["sunset"]))
-                    .ok()
-                    .map(|t| t.with_timezone(date.offset()).date_naive()),
-                low: int(&v["temperatureMin"]["value"]),
-                high: int(&v["temperatureMax"]["value"]),
-                code: int(&c["code"]).unwrap_or(999) as u16,
-                text: c["text"].as_str().unwrap_or("—").into(),
-            }
-        })
-        .collect();
-    let visibility = number(&now["visibility"]["value"]).ok().map(|m| {
-        if now["visibility"]["unit"] == "km" {
-            m
-        } else {
-            m / 1000.
-        }
-    });
-    let wind = &now["wind"];
-    let direction = number(&wind["direction"]["degree"])
+fn wind_direction(value: &Value) -> String {
+    number(value)
         .ok()
         .map(|d| {
             let i = ((d.rem_euclid(360.) + 22.5) / 45.) as usize % 8;
@@ -496,7 +631,50 @@ fn details(now: &Value, daily: &Value, date: DateTime<FixedOffset>) -> Details {
             ][i]
                 .into()
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+fn details(now: &Value, daily: &Value, date: DateTime<FixedOffset>, place: &Place) -> Details {
+    let int = |v: &Value| number(v).ok().map(|v| v.round() as i32);
+    let astro = &daily["days"][0]["astro"];
+    let hhmm = |v: &Value| {
+        time(v)
+            .ok()
+            .map(|d| place.local(d).format("%H:%M").to_string())
+    };
+    let days = daily["days"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(7)
+        .map(|v| {
+            let c = &v["daytime"]["condition"];
+            Day {
+                date: time(&v["forecastStartTime"])
+                    .or_else(|_| time(&v["astro"]["sunrise"]))
+                    .or_else(|_| time(&v["astro"]["sunset"]))
+                    .ok()
+                    .map(|t| {
+                        place.tz.map_or_else(
+                            || t.with_timezone(date.offset()).date_naive(),
+                            |zone| t.with_timezone(&zone).date_naive(),
+                        )
+                    }),
+                low: int(&v["temperatureMin"]["value"]),
+                high: int(&v["temperatureMax"]["value"]),
+                code: int(&c["code"]).unwrap_or(999) as u16,
+                text: c["text"].as_str().unwrap_or("—").into(),
+            }
+        })
+        .collect();
+    let visibility = number(&now["visibility"]["value"]).ok().map(|m| {
+        if now["visibility"]["unit"] == "km" {
+            m
+        } else {
+            m / 1000.
+        }
+    });
+    let wind = &now["wind"];
+    let direction = wind_direction(&wind["direction"]["degree"]);
     Details {
         gust: speed(&now["windGust"]),
         precipitation: number(&now["precipitation"]["intensity"]["value"])
@@ -533,13 +711,13 @@ fn aqi(v: &Value) -> Option<String> {
     })
 }
 fn parse(place: Place, now: Value, hourly: Value, daily: Value) -> Result<Report> {
-    let date = time(&now["validTime"])?;
+    let date = place.local(time(&now["validTime"])?);
     let day = &daily["days"][0];
     let sunrise = time(&day["astro"]["sunrise"])
-        .map(|d| clock(&d))
+        .map(|d| clock(&place.local(d)))
         .unwrap_or(6.);
     let sunset = time(&day["astro"]["sunset"])
-        .map(|d| clock(&d))
+        .map(|d| clock(&place.local(d)))
         .unwrap_or(18.);
     let hour = |v: &Value, t: DateTime<FixedOffset>, label: String| -> Result<Hour> {
         Ok(Hour {
@@ -554,7 +732,7 @@ fn parse(place: Place, now: Value, hourly: Value, daily: Value) -> Result<Report
     let start = date.timestamp().div_euclid(3600);
     let mut slot = 2;
     for v in hourly["hours"].as_array().ok_or(FORMAT)? {
-        let t = time(&v["forecastTime"])?;
+        let t = place.local(time(&v["forecastTime"])?);
         let delta = t.timestamp().div_euclid(3600) - start;
         if delta >= slot {
             hours.push(hour(v, t, t.format("%H:%M").to_string())?);
@@ -572,6 +750,7 @@ fn parse(place: Place, now: Value, hourly: Value, daily: Value) -> Result<Report
         credit(v, &mut credits)
     }
     Ok(Report {
+        details: details(&now, &daily, date, &place),
         place,
         hours,
         credits,
@@ -590,23 +769,19 @@ fn parse(place: Place, now: Value, hourly: Value, daily: Value) -> Result<Report
         hourly_cache: None,
         daily_cache: None,
         air_cache: None,
-        details: details(&now, &daily, date),
     })
 }
 pub async fn fetch(relocate: bool, manual: bool) -> Result<Report> {
     let _lock = store::refresh_lock()?;
-    let a: Account = store::load(store::ACCOUNT)?.ok_or("请先配置和风天气")?;
+    let a = Account::load()?.ok_or("请先配置和风天气")?;
     let cached = store::load::<Report>(store::CACHE)
         .ok()
         .flatten()
         .filter(|r| r.matches(&a));
     let stamp = Utc::now().timestamp();
-    let ttl = if manual {
-        60
-    } else {
-        crate::limits::interval(a.hourly)
-    };
-    if !relocate
+    let ttl = crate::limits::interval(a.hourly);
+    if !manual
+        && !relocate
         && let Some(ref r) = cached
         && r.remaining(stamp, ttl) > 0
     {
@@ -622,13 +797,21 @@ pub async fn fetch(relocate: bool, manual: bool) -> Result<Report> {
     let place = match cached.as_ref().map(|r| r.place.clone()) {
         Some(p)
             if !relocate
+                && !a.auto
+                && p.tz.is_some()
                 && p.query == query
                 && (0..86400).contains(&(Utc::now().timestamp() - p.located)) =>
         {
             p
         }
-        _ => locate(&client, &a, query).await?,
+        _ if a.open_meteo => open_meteo::locate(&client, &a, query, manual).await?,
+        _ => locate(&client, &a, query, manual).await?,
     };
+    if a.open_meteo {
+        let report = open_meteo::forecast(&client, place, manual).await?;
+        store::save(store::CACHE, &report)?;
+        return Ok(report);
+    }
     let req = |kind: &str| -> Result<_> {
         Ok(request(
             &client,
@@ -637,10 +820,17 @@ pub async fn fetch(relocate: bool, manual: bool) -> Result<Report> {
         )?
         .query(&[("localTime", "true")]))
     };
-    let now = charged(req("current")?).await?;
-    let offset = time(&now["validTime"])?.offset().local_minus_utc();
+    let now = weather_request(req("current")?, manual).await?;
+    let offset = place
+        .local(time(&now["validTime"])?)
+        .offset()
+        .local_minus_utc();
     let reuse = cached.filter(|r| {
-        r.place.lon == place.lon && r.place.lat == place.lat && r.offset == offset && !relocate
+        r.place.lon == place.lon
+            && r.place.lat == place.lat
+            && r.offset == offset
+            && !relocate
+            && !manual
     });
     let hourly = match reuse
         .as_ref()
@@ -652,7 +842,7 @@ pub async fn fetch(relocate: bool, manual: bool) -> Result<Report> {
         Some(part) => part.clone(),
         None => Part {
             at: stamp,
-            data: charged(req("hourly")?.query(&[("hours", "24")])).await?,
+            data: weather_request(req("hourly")?.query(&[("hours", "24")]), manual).await?,
         },
     };
     let daily = match reuse
@@ -665,7 +855,7 @@ pub async fn fetch(relocate: bool, manual: bool) -> Result<Report> {
         Some(part) => part.clone(),
         None => Part {
             at: stamp,
-            data: charged(req("daily")?.query(&[("days", "7")])).await?,
+            data: weather_request(req("daily")?.query(&[("days", "7")]), manual).await?,
         },
     };
     let air = match reuse
@@ -682,7 +872,7 @@ pub async fn fetch(relocate: bool, manual: bool) -> Result<Report> {
             )?;
             Part {
                 at: stamp,
-                data: charged(request.timeout(Duration::from_secs(4)))
+                data: weather_request(request.timeout(Duration::from_secs(4)), manual)
                     .await
                     .unwrap_or(Value::Null),
             }
@@ -762,6 +952,7 @@ mod tests {
     #[test]
     fn header_only() {
         let a = Account {
+            open_meteo: false,
             host: "a.xy.qweatherapi.com".into(),
             key: "test-placeholder".into(),
             auto: true,
@@ -782,7 +973,46 @@ mod tests {
             (31.3, 120.6)
         );
         assert!(ip_coordinates(&json!({"success":false})).is_err());
+        assert_eq!(
+            ip_coordinates(&json!({"loc":"31.3,120.6"})).unwrap(),
+            (31.3, 120.6)
+        );
+        assert!(ip_coordinates(&json!({"loc":"100.0,120.6"})).is_err());
     }
+    #[test]
+    fn utc_weather_uses_city_time_across_midnight() {
+        let mut place = Report::demo().place;
+        place.tz = Some(chrono_tz::Asia::Tokyo);
+        let now = json!({"validTime":"2026-12-14T15:10Z","temperature":{"value":2},"condition":{"text":"晴","code":100}});
+        let next = json!({"hours":[{"forecastTime":"2026-12-14T17:00Z","temperature":{"value":3},"condition":{"text":"晴","code":100}}]});
+        let day = json!({"days":[{"forecastStartTime":"2026-12-14T15:00Z",
+            "temperatureMax":{"value":6},"temperatureMin":{"value":1},
+            "astro":{"sunrise":"2026-12-14T22:00Z","sunset":"2026-12-15T08:00Z"}}]});
+        let mut report = parse(place, now, next, day.clone()).unwrap();
+        assert_eq!(report.observed, "12-15 00:10");
+        assert_eq!(report.hours[1].label, "02:00");
+        assert_eq!(report.details.dawn.as_deref(), Some("07:00"));
+        assert_eq!(report.details.dusk.as_deref(), Some("17:00"));
+        let date = chrono::NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        assert_eq!(report.details.days[0].date, Some(date));
+        report.daily_cache = Some(Part { at: 1, data: day });
+        assert_eq!(report.solar(date).rise, Some(7.));
+    }
+
+    #[test]
+    fn daylight_saving_uses_offset_at_each_instant() {
+        let mut place = Report::demo().place;
+        place.tz = Some(chrono_tz::America::New_York);
+        let local = |s| {
+            place
+                .local(time(&json!(s)).unwrap())
+                .format("%H:%M")
+                .to_string()
+        };
+        assert_eq!(local("2026-03-08T06:59Z"), "01:59");
+        assert_eq!(local("2026-03-08T07:00Z"), "03:00");
+    }
+
     #[test]
     fn qweather_format() {
         let now = json!({"validTime":"2026-12-14T23:14+08:00","condition":{"text":"雪","code":"401"},"temperature":{"value":-2.5},"metadata":{"attributions":["source"]}});
@@ -836,7 +1066,7 @@ mod tests {
             {"forecastStartTime":"2026-12-15T16:00:00Z","temperatureMin":{"value":3}},
             {"forecastStartTime":"2026-12-18T00:00:00+08:00","temperatureMin":{"value":5}}
         ]});
-        let data = details(&Value::Null, &daily, now);
+        let data = details(&Value::Null, &daily, now, &Report::demo().place);
         let today = now.date_naive().succ_opt().unwrap();
         assert_eq!(data.day_on(today, today).unwrap().low, Some(3));
         assert!(data.day_on(today.succ_opt().unwrap(), today).is_none());
@@ -849,7 +1079,12 @@ mod tests {
         let obs = json!({"humidity":0.78,"visibility":{"value":4500,"unit":"m"},"uvIndex":2,"wind":{"scale":3},
             "windGust":{"value":36,"unit":"km/h"},"precipitation":{"intensity":{"value":2.5}},"cloudCover":0.64});
         let daily = json!({"days":[{"temperatureMin":{"value":0}}]});
-        let d = details(&obs, &daily, Utc::now().fixed_offset());
+        let d = details(
+            &obs,
+            &daily,
+            Utc::now().fixed_offset(),
+            &Report::demo().place,
+        );
         assert_eq!(
             (d.gust, d.precipitation, d.cloud_cover),
             (Some(10.), Some(2.5), Some(0.64))

@@ -4,7 +4,7 @@
 
 ## 下载安装
 
-打开 [GitHub Releases](https://github.com/fanta0625/qingzhou-weather/releases/latest)，按系统和处理器架构选择安装包。首次启动使用演示数据，可在「设置」中填写自己的和风天气 Host 和 Key。
+打开 [GitHub Releases](https://github.com/fanta0625/qingzhou-weather/releases/latest)，按系统和处理器架构选择安装包。新安装默认使用 Open-Meteo，首次启动会自动定位并请求天气。已有用户继续使用原来的数据源、城市和刷新间隔。
 
 | 平台 | 安装文件后缀 |
 | --- | --- |
@@ -23,15 +23,15 @@ Windows 安装程序面向当前用户，默认安装到 `%LOCALAPPDATA%\Program
 在 Debian 13 或满足依赖的 Ubuntu 24.04 等系统中，进入下载目录执行以下命令。安装后也可从应用菜单启动「晴舟」。
 
 ```sh
-sudo apt install ./qingzhou_0.1.3_amd64.deb
+sudo apt install ./qingzhou_0.1.4_amd64.deb
 qingzhou
 ```
 
 本地运行 Linux 打包脚本还会生成便携压缩包，可以在具备运行库的桌面环境中解压运行。需要可用的 Vulkan 或 EGL/OpenGL 驱动、X11 或 Wayland、xkbcommon、CA 证书，以及文鼎 PL 楷体、Noto CJK 和 Liberation Serif 字体。Debian 系字体包为 `fonts-arphic-ukai fonts-noto-cjk fonts-liberation`。压缩包不内嵌字体、系统库或个人数据。
 
 ```sh
-tar -xzf qingzhou-0.1.3-linux-amd64.tar.gz
-./qingzhou-0.1.3-linux-amd64/qingzhou
+tar -xzf qingzhou-0.1.4-linux-amd64.tar.gz
+./qingzhou-0.1.4-linux-amd64/qingzhou
 ```
 
 下载发布页中的 SHA256SUMS 后，可在同一目录执行 `sha256sum -c --ignore-missing SHA256SUMS`。Windows 配置无法在 Linux 上直接解密。卸载 deb 可用 `sudo apt remove qingzhou`，若要同时删除个人数据，请先在应用中点「清除本地数据」。
@@ -60,27 +60,32 @@ tar -xzf qingzhou-0.1.3-linux-amd64.tar.gz
 ## 日出日落与时光
 
 - 点「画境」选择「时光 · 自动」和「天气 · 实况」，天空、山水、菜单栏和预报配色会随预报地点的当地时间及天气改变。亮暗模式由右上角按钮控制，日落后仍可使用亮色，白天也可使用暗色。日出与日落时间显示在右下方「岁时物候」中。
-- [和风天气每日预报](https://dev.qweather.com/docs/api/weather/weather-daily-forecast/) 按经纬度和当地日期提供日出、日落、太阳正午和民用曙暮光时间。应用每隔约两秒按当地时钟更新光照，不需要为光照单独发起网络请求。天气实况仍按设置每 30 或 60 分钟刷新。
-- 每日预报缓存 3 小时，跨天时重新请求。网络不可用时，优先选用缓存中匹配今天日期的天文数据。缺少日出或日落时对应时间显示「—」，动画以当地 06:00 或 18:00 近似，缺少正午时使用昼长中点。未配置账户时使用演示时间表。
+- Open-Meteo 提供日出和日落。[和风天气每日预报](https://dev.qweather.com/docs/api/weather/weather-daily-forecast/) 按经纬度和当地日期提供日出、日落、太阳正午和民用曙暮光时间。应用每隔约两秒按当地时钟更新光照，不需要为光照单独发起网络请求。天气实况仍按设置每 30 或 60 分钟刷新。
+- 和风天气每日预报缓存 3 小时，跨天时重新请求。网络不可用时，优先选用缓存中匹配今天日期的天文数据。缺少日出或日落时对应时间显示「—」，动画以当地 06:00 或 18:00 近似，缺少正午时使用昼长中点。首次请求成功前使用演示时间表。
 - 想立刻查看变化，可以在「画境」选择「晴」，再选日出、上午、正午、午后、黄昏或夜晚。时光与天气可以分别预览，右侧预报数据保持不变。点击画面下方「退出预览」恢复自动时间和实况天气。
 - 两种模式中的预报配色都随天气和时段微调。晴夜有银河和流星，暗色模式的时辰曲线上方还可见北斗七星。多云时星光减弱，雨、雪、雾和雷雨时隐藏。
 - 日月位置、月牙、星空、水面倒影和闪电是艺术化模拟。雷雨时会出现短暂闪光，雨雪和浓雾时隐藏日月。
 
 ## 首次使用
 
-已配置过的用户可以直接打开新版。未配置时默认展示庐山小雪，左上标有“演示数据”。演示数据是固定样例，不会发出定位或天气请求。
+默认使用 [Open-Meteo](https://open-meteo.com/)，无需 Key，每小时自动刷新。免费接口[仅限非商业用途](https://open-meteo.com/en/terms)。天气取自[预报模型](https://open-meteo.com/en/docs)，空气质量取自 [CAMS](https://open-meteo.com/en/docs/air-quality-api)，显示美国 AQI。数据按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用，晴舟对天气代码、单位、显示精度和采样间隔做了转换。
+
+在「设置」中可切换为手动城市，支持中文、拼音或按纬度在前的顺序输入坐标，例如 `36.19,113.12`。城市名称通过 [Open-Meteo 和 GeoNames](https://open-meteo.com/en/docs/geocoding-api) 查询，部分中文名称会再用拼音搜索。同名地点匹配不准时建议直接输入坐标。
+
+### 可选的和风天气
 
 1. 在[和风天气控制台](https://console.qweather.com/)的“设置”中复制专属 [API Host](https://dev.qweather.com/docs/configuration/api-host/)，例如 `xxxxxxxx.xy.qweatherapi.com`。翻到项目管理，找到 API KEY 类型的凭据。
-2. 在晴舟右上角打开“设置”，分别粘贴 Host 和 API Key。不要填写 JWT 私钥、凭据 ID 或项目 ID。
-3. 选“IP 自动定位”或“手动城市”，点“保存并更新”。同名地点取搜索首项，可输入更精确的区县或 Location ID。IP 定位受代理、运营商影响，出错时可改为手动。
-4. “更新于”显示观测地点的当地时间。默认每 30 分钟自动刷新，可在设置里改成 1 小时。最小化时暂停动画和自动请求，恢复时检查是否需要刷新。更新失败保留已有缓存，并显示错误。没有成功记录时继续显示演示标识。
+2. 在晴舟右上角打开“设置”，选择“和风天气”，分别粘贴 Host 和 API Key。不要填写 JWT 私钥、凭据 ID 或项目 ID。
+3. 选“自动定位”或“手动城市”，点“保存并更新”。同名地点取搜索首项，可输入更精确的区县或 Location ID。IP 定位受代理、运营商影响，出错时可改为手动。
+
+“当地”显示按预报地点时区换算的系统时间，“观测”或“预报”显示数据对应的时间。自动刷新间隔可选 30 分钟或 1 小时。最小化时暂停动画和自动请求，恢复时检查是否需要刷新。更新失败保留已有缓存，并显示错误。没有成功记录时继续显示演示标识。
 
 ## 本地缓存与限额
 
-原有 Windows 用户可直接打开新版，继续使用已保存的 Host、Key 和城市。此版本直连和风天气，无需云函数。程序不含个人凭据。换电脑、系统或用户时需另行配置。
+切换到 Open-Meteo 会保留已保存的和风凭据，仅在切回和风天气后使用。切换数据源会清空天气缓存。清除本地数据会删除已保存的凭据和偏好，公开发行版会恢复 Open-Meteo 和自动定位。
 
-- 重启时复用当前刷新周期内的实况。手动刷新在最近 60 秒内复用同一地点的成功结果。逐小时预报和 AQI 缓存 1 小时，七日预报缓存 3 小时，按预报地点的日期在跨天时提前刷新。地点缓存 24 小时。
-- 本版对当前电脑的当前用户设置滚动限额，任意 1 小时最多 12 次，任意 24 小时最多 150 次。每次向和风天气发出请求前计 1 次，失败也占用本地额度。超过上限后保留已有缓存，稍后重试。其他设备、旧版应用及使用同一 Key 的其他程序不计入本机计数。
+- 重启时复用当前刷新周期内的实况。点击“刷新”或“保存并更新”会重新请求实况、逐小时、七日预报和空气质量，跳过本机自动限额。正在进行的请求不会重复发起。Open-Meteo 每次联网更新都会一并请求七日和逐小时预报，并单独请求空气质量。和风天气自动刷新时，逐小时预报和 AQI 缓存 1 小时，七日预报缓存 3 小时，按预报地点的日期在跨天时提前刷新。自动定位会随天气请求重新获取位置，手动城市的坐标缓存 24 小时。
+- 自动请求按当前电脑的当前用户设置滚动限额，任意 1 小时最多 12 次，任意 24 小时最多 150 次。每次自动请求天气数据源前计 1 次，失败也占用本地额度。超过上限后保留已有缓存，稍后重试。其他设备、旧版应用及使用同一 Key 的其他程序不计入本机计数。
 - 加密计数文件只保存请求时间戳。多窗口通过 refresh.lock 避免同时刷新。设置里的“清除本地数据”也会重置本机计数，不影响服务商账单。
 
 ## 互动
@@ -88,7 +93,7 @@ tar -xzf qingzhou-0.1.3-linux-amd64.tar.gz
 - 在「画境」中选「秋」→「上午」→「晴」，依次点「微风」「中等风」「强风」，观察落叶的翻转与漂移、枝头摇动和水面波纹。选「无风」或「大风」可以对比两端。春天有花瓣，夏夜可见萤火。
 - 共有 27 种天气预设。可比较少云、多云和阴天，细雨、阵雨和暴雨，小雪、阵雪和暴雪，或试试冰雹、冻雨、雨夹雪、浓雾、霾、浮尘、扬沙、沙尘暴、酷热和严寒。各预设组合不同的光照、粒子、遮蔽和水面效果。降雪越强，积雪越快，雨夹雪会让积雪消融。
 - 时光、天气和风力可以独立预览。预览只改变画面、配色和题诗，气温、风级和预报仍显示原始数据。点「恢复实况」或「退出预览」可同时退出这三项预览。主题和季节会保留，想让季节自动变化，请选「随月份」。
-- 实况模式使用已有的[和风天气实况](https://dev.qweather.com/docs/api/weather/weather-current/)数据。风速连续调节动画，风向影响横向漂移，阵风影响短时起伏。云量、降水强度、能见度影响云层、雨雪和远景。缺失字段按风级或天气类型估算。两次天气刷新之间由本地程序模拟动态变化，切换预览不会额外请求天气接口。
+- 实况模式使用 Open-Meteo 或[和风天气实况](https://dev.qweather.com/docs/api/weather/weather-current/)数据。风速连续调节动画，风向影响横向漂移，阵风影响短时起伏。云量、降水强度、能见度影响云层、雨雪和远景。缺失字段按风级或天气类型估算。两次天气刷新之间由本地程序模拟动态变化，切换预览不会额外请求天气接口。
 - 想看流星，可在「渲墨山水」里选「随昼夜」「夜晚」和「晴」，等待流星自动划过。
 - 点击或拖动河面产生涟漪。可点枝头，在江南水乡还可点灯笼。
 - 选“大雪”，等几秒让底边出现积雪。点击雪层弹起雪花，水平拖动扫雪。回暖或下雨后逐渐融化。积雪是视觉模拟，关闭程序后重置。
@@ -100,12 +105,12 @@ tar -xzf qingzhou-0.1.3-linux-amd64.tar.gz
 - 使用 Windows 当前用户范围的 [DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) 加密保存配置及缓存。文件在 `%LOCALAPPDATA%\Qingzhou\account.dpapi` 和 `forecast.dpapi`。在设置中可以清除这两个文件。复制 EXE 不会复制凭据。
 - 仅通过 HTTPS 向校验过的专属域名发送 [X-QW-Api-Key 请求头](https://dev.qweather.com/docs/configuration/authentication/)，禁止重定向。Key 不进入请求 URL。保存时留空可沿用原 Key，更换域名需要重填。保存后才联网校验，输入错误请重新保存。
 - 加密可以降低文件被直接复制后泄密的风险。同一用户下运行的程序仍可能解密，运行时内存和系统剪贴板也不受文件加密保护。请勿把 Key 发给他人。
-- 自动定位时 [ipwho.is](https://ipwhois.io/documentation) 可见出口 IP，应用只读取近似经纬度，不保存原始 IP，不给定位服务发送和风凭据。手动模式跳过 IP 服务。
+- Windows 自动定位优先使用系统位置。系统位置不可用或精度不足时，以及在 Linux 上，会通过 [ipify](https://www.ipify.org/) 获取公网出口 IP，再尝试 [ipwho.is](https://ipwhois.io/documentation) 和 [IPinfo](https://ipinfo.io/)，这些服务可见出口 IP，不会收到和风凭据。若无法单独获取公网 IP，会尝试由定位服务识别请求来源。晴舟向所选天气服务发送保留两位小数的经纬度。手动城市模式跳过系统定位和 IP 查询。
 - 和风天气 [城市搜索](https://dev.qweather.com/docs/api/geoapi/city-lookup/) 接收城市名称或经纬度，天气接口接收经纬度。数据来自 [实况](https://dev.qweather.com/docs/api/weather/weather-current/)、[小时预报](https://dev.qweather.com/docs/api/weather/weather-hourly-forecast/)、[七日预报](https://dev.qweather.com/docs/api/weather/weather-daily-forecast/) 和 [实时空气质量](https://dev.qweather.com/docs/api/air-quality/air-current/)。首次查询最多 5 次和风请求，仅更新实况用 1 次。调用费用以个人账号的计费方案为准。
 
 ## 用 GitHub Actions 发布
 
-在 Actions 选择 **Build and release → Run workflow** 可按 Cargo.toml 的版本试打包，仅上传工作流产物。推送形如 `v1.2.3` 或 `1.2.3` 的正式版本标签才会发布到 GitHub Releases。标签决定安装包版本，建议同时更新 Cargo.toml 和 Cargo.lock。数字各段不能超过 65535。以未来版本为例，先提交变更，再执行以下命令。
+在 Actions 选择 **Build and release → Run workflow** 可按 Cargo.toml 的版本试打包，仅上传工作流产物。推送形如 `v1.2.3` 或 `1.2.3` 的正式版本标签才会发布到 GitHub Releases。标签决定安装包版本，建议同时更新 Cargo.toml 和 Cargo.lock。数字各段不能超过 65535。以本次发布为例，先提交变更，再执行以下命令。
 
 ```sh
 git push origin main
@@ -143,6 +148,8 @@ cargo clippy --release --locked --all-targets -- -D warnings
 .\target\release\qingzhou.exe --verify-ui
 ```
 
+Windows 打包时可运行 `./packaging/windows/build.ps1 -Arch x64 -BundleCurrentAccount`，从当前用户已保存的配置读取 Host 和 Key。仅凭据随程序分发，个人城市和缓存不会打包。内置 Key 可从客户端与构建缓存中提取，所有使用该 Key 的请求共享服务商额度和限流。普通构建不读取本机账户。
+
 构建结果位于 `target/release/qingzhou.exe`。使用 `--verify-ui` 导出界面截图，使用 `--verify-sumi` 导出渲墨山水截图，可附加 `--verify-dark` 查看暗色效果。截图保存在 target 目录中，使用演示数据，无需 API Key。
 
 运行 `cargo run --release --locked --example wind` 可用相同的绘图代码在 target/wind 下导出 144 帧秋日风力对比图，按每秒 24 帧播放。可运行 `cargo run --release --locked --example light_grid` 将八张时光和天气截图汇总到 target/light-grid.png，整窗对比图保存为 target/themes.png。单元测试和截图无需 API Key。默认跳过外部诗词接口检查，可运行 `cargo test --release --locked live_poem -- --ignored` 请求一次写雪分类。另可手动执行 `cargo run --release --locked --example verify_weather` 检查本机账户，遵守刷新缓存，可能消耗请求额度，只打印预报数量和字段是否可用。加上 `-- --cache-only` 参数时仅检查本地天气缓存。
@@ -151,6 +158,6 @@ cargo clippy --release --locked --all-targets -- -D warnings
 
 ## 实现与素材
 
-Rust + Iced 0.14 + tiny-skia + wgpu。src/dashboard.rs 绘制水墨界面，src/palette.rs 管理面板配色，src/poetry.rs 管理随机题诗，src/landscape.rs 按主题、时令和山水构图生成底景，src/lighting.rs 计算太阳时段和色彩，src/scene.rs 管理积雪和交互，src/scene.wgsl 负责云、雨雪、光照、落叶和波纹。src/weather.rs 管理和风天气及定位，src/store.rs 和 src/store/ 管理两个系统的加密存储。
+Rust + Iced 0.14 + tiny-skia + wgpu。src/dashboard.rs 绘制水墨界面，src/palette.rs 管理面板配色，src/poetry.rs 管理随机题诗，src/landscape.rs 按主题、时令和山水构图生成底景，src/lighting.rs 计算太阳时段和色彩，src/scene.rs 管理积雪和交互，src/scene.wgsl 负责云、雨雪、光照、落叶和波纹。src/weather.rs 管理和风天气及定位，src/open_meteo.rs 接入 Open-Meteo，src/store.rs 和 src/store/ 管理两个系统的加密存储。
 
 渲墨山水底图 assets/sumi.png 由 AI 辅助生成，编译时嵌入应用。运行时无需调用图像生成服务。

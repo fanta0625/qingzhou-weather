@@ -271,41 +271,79 @@ impl App {
                 pill(p, "返回", Msg::Close, false)
             ]
             .align_y(Alignment::Center),
-            text("和风天气  ·  API Host").color(p.secondary).size(14),
-            text_input("控制台 → 设置 → 专属 API Host", &f.host)
-                .on_input(Msg::Host)
-                .padding(10),
-            text(crate::store::KEY_LABEL).color(p.secondary).size(14),
-            text_input(
-                if self.configured {
-                    "已保存，留空即可沿用"
-                } else {
-                    "输入和风天气 Key"
-                },
-                &f.key
-            )
-            .secure(true)
-            .on_input(Msg::Key)
-            .padding(10),
             row![
-                pill(p, "IP 自动定位", Msg::Auto(true), f.auto),
+                pill(p, "Open-Meteo", Msg::OpenMeteo(true), f.open_meteo),
+                pill(p, "和风天气", Msg::OpenMeteo(false), !f.open_meteo)
+            ]
+            .spacing(10)
+        ]
+        .spacing(12);
+        if f.open_meteo {
+            form = form.push(
+                text("免 Key · 仅限非商业使用 · 空气质量采用美国 AQI")
+                    .color(p.secondary)
+                    .size(14),
+            );
+            if f.saved_key {
+                form = form.push(
+                    text("已保存的和风凭据保留在本机。")
+                        .color(p.secondary)
+                        .size(13),
+                );
+            }
+        } else {
+            form = form
+                .push(text("和风天气  ·  API Host").color(p.secondary).size(14))
+                .push(
+                    text_input("控制台 → 设置 → 专属 API Host", &f.host)
+                        .on_input(Msg::Host)
+                        .padding(10),
+                )
+                .push(text(crate::store::KEY_LABEL).color(p.secondary).size(14))
+                .push(
+                    text_input(
+                        if f.saved_key {
+                            "留空沿用当前 Key"
+                        } else {
+                            "输入和风天气 Key"
+                        },
+                        &f.key,
+                    )
+                    .secure(true)
+                    .on_input(Msg::Key)
+                    .padding(10),
+                );
+        }
+        form = form.push(
+            row![
+                pill(p, "自动定位", Msg::Auto(true), f.auto),
                 pill(p, "手动城市", Msg::Auto(false), !f.auto)
             ]
             .spacing(10),
-        ]
-        .spacing(12);
+        );
         if f.auto {
             form = form.push(
-                text("ipwho.is 定位缓存 24 小时。不准确时可手动选城市。")
-                    .color(p.secondary)
-                    .size(14),
+                text(if cfg!(windows) {
+                    "优先使用系统位置，无法获取时按 IP 估算。"
+                } else {
+                    "按 IP 估算位置，不准确时可手动选城市。"
+                })
+                .color(p.secondary)
+                .size(14),
             )
         } else {
             form = form.push(
-                text_input("城市、区县或 Location ID", &f.city)
-                    .padding(10)
-                    .on_input(Msg::City)
-                    .on_submit(Msg::Save),
+                text_input(
+                    if f.open_meteo {
+                        "城市、拼音或纬度,经度"
+                    } else {
+                        "城市、区县或 Location ID"
+                    },
+                    &f.city,
+                )
+                .padding(10)
+                .on_input(Msg::City)
+                .on_submit(Msg::Save),
             )
         }
         form = form
@@ -320,7 +358,7 @@ impl App {
             )
             .push(
                 text(format!(
-                    "本机和风请求上限   {} 次 / 小时   ·   {} 次 / 24 小时",
+                    "本机自动请求上限   {} 次 / 小时   ·   {} 次 / 24 小时",
                     crate::limits::PER_HOUR,
                     crate::limits::PER_DAY
                 ))
@@ -332,7 +370,11 @@ impl App {
         } else if !f.warning.is_empty() {
             f.warning
         } else if f.confirm {
-            "将清除这台电脑上的账户配置和天气缓存。"
+            if crate::weather::bundled_account().is_some() {
+                "清除本地设置后，将用内置账户重新定位并获取天气。"
+            } else {
+                "清除本地配置和缓存后，Open-Meteo 将重新定位。"
+            }
         } else {
             "空格切换沉浸模式   ·   Esc 返回"
         };

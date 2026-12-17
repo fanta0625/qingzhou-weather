@@ -89,6 +89,7 @@ fn randomized_authenticated_encryption() {
 fn encrypted_file_roundtrip() {
     use crate::weather::Account;
     let mut data = Account {
+        open_meteo: false,
         host: "test.xy.qweatherapi.com".into(),
         key: "simulated-key-only".into(),
         auto: false,

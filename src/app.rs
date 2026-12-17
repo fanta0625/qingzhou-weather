@@ -26,6 +26,7 @@ pub enum Msg {
     Resize(f32, f32),
     Open,
     Close,
+    OpenMeteo(bool),
     Auto(bool),
     Hourly(bool),
     City(String),
@@ -61,6 +62,8 @@ impl std::fmt::Debug for Msg {
 }
 #[derive(Default)]
 pub struct Form {
+    pub open_meteo: bool,
+    pub saved_key: bool,
     pub hourly: bool,
     pub host: Zeroizing<String>,
     pub key: Zeroizing<String>,
@@ -72,6 +75,7 @@ pub struct Form {
 pub struct App {
     pub choice: Choice,
     pub calendar: Almanac,
+    pub local_time: String,
     pub page: usize,
     pub day: usize,
     pub hour: usize,
@@ -108,7 +112,7 @@ impl App {
         let account = if verification {
             Ok(None)
         } else {
-            store::load::<Account>(store::ACCOUNT)
+            Account::load()
         };
         let configured = matches!(account, Ok(Some(_)));
         let prefs = account.as_ref().ok().and_then(Option::as_ref);
@@ -143,6 +147,7 @@ impl App {
         }
         let mut app = Self {
             choice,
+            local_time: String::new(),
             calendar: Almanac::new(local_date(28800)),
             page: 0,
             day: 0,
@@ -234,7 +239,7 @@ impl App {
     fn update_light(&mut self) {
         self.world.bright = !self.choice.dark;
         let r = &self.report;
-        let now = Utc::now() + chrono::TimeDelta::seconds(r.offset as i64);
+        let now = r.local_now();
         let hour = if self.verification {
             21.
         } else {
@@ -257,9 +262,19 @@ impl App {
         }
     }
     fn update_date(&mut self) {
+        let now = self.report.local_now();
         self.world
-            .set_scene(self.choice.resolve(self.report.offset));
-        let date = local_date(self.report.offset);
+            .set_scene(self.choice.resolve(now.offset().local_minus_utc()));
+        let time = if self.report.fetched == 0 {
+            self.report.hours[0].label.clone()
+        } else {
+            now.format("%H:%M").to_string()
+        };
+        if self.local_time != time {
+            self.local_time = time;
+            self.drawing.clear();
+        }
+        let date = now.date_naive();
         if date != self.calendar.date {
             self.calendar = Almanac::new(date);
             self.day = 0;
@@ -287,29 +302,46 @@ impl App {
     }
     fn save(form: &Form) -> store::Result<bool> {
         let _lock = store::refresh_lock()?;
-        let old = store::load::<Account>(store::ACCOUNT).ok().flatten();
-        let host = weather::host(&form.host)?;
+        let old = Account::load().ok().flatten();
+
         let city = form.city.trim();
         if !form.auto && (city.is_empty() || city.len() > 120) {
             return Err("请填写城市名称，例如苏州");
         }
-        let key = if form.key.trim().is_empty() {
-            let old = old.as_ref().ok_or("请输入和风天气 API Key")?;
-            if old.host != host {
-                return Err("更换 Host 时请重新输入 API Key");
-            }
-            old.key.clone()
+        // Switching to Open-Meteo keeps previously saved credentials local.
+        let (host, key) = if form.open_meteo {
+            old.as_ref()
+                .map(|a| (a.host.clone(), a.key.clone()))
+                .unwrap_or_default()
         } else {
-            form.key.trim().into()
+            let host = weather::host(&form.host)?;
+            let key = if form.key.trim().is_empty() {
+                let old = old
+                    .as_ref()
+                    .filter(|a| !a.key.is_empty())
+                    .ok_or("请输入和风天气 API Key")?;
+                if old.host != host {
+                    return Err("更换 Host 时请重新输入 API Key");
+                }
+                old.key.clone()
+            } else {
+                form.key.trim().into()
+            };
+            (host, key)
         };
         let a = Account {
+            open_meteo: form.open_meteo,
             host,
             key,
             auto: form.auto,
             city: city.into(),
             hourly: form.hourly,
         };
-        if a.key.is_empty() || a.key.len() > 256 || !a.key.bytes().all(|b| b.is_ascii_graphic()) {
+        if !a.open_meteo
+            && (a.key.is_empty()
+                || a.key.len() > 256
+                || !a.key.bytes().all(|b| b.is_ascii_graphic()))
+        {
             return Err("请检查 API Key 格式");
         }
         let changed =
@@ -609,13 +641,17 @@ impl App {
             Msg::Open => {
                 self.menu = false;
                 let mut form = Form {
+                    open_meteo: true,
+                    hourly: true,
                     auto: true,
                     city: "苏州".into(),
                     ..Form::default()
                 };
                 if !self.verification
-                    && let Ok(Some(mut a)) = store::load::<Account>(store::ACCOUNT)
+                    && let Ok(Some(mut a)) = Account::load()
                 {
+                    form.saved_key = !a.key.is_empty();
+                    form.open_meteo = a.open_meteo;
                     form.host = Zeroizing::new(std::mem::take(&mut a.host));
                     form.city = a.city.clone();
                     form.auto = a.auto;
@@ -628,7 +664,6 @@ impl App {
                 if let Some(form) = self.settings.as_mut() {
                     match Self::save(form) {
                         Ok(changed) => {
-                            let interval_only = self.hourly != form.hourly && !changed;
                             self.hourly = form.hourly;
                             if changed {
                                 self.report = Arc::new(Report::demo());
@@ -641,7 +676,7 @@ impl App {
                             self.wind_preview = None;
                             self.period = None;
                             self.apply();
-                            return self.refresh(changed, !interval_only);
+                            return self.refresh(changed, true);
                         }
                         Err(e) => form.warning = e,
                     }
@@ -715,6 +750,7 @@ impl App {
                 if let Some(f) = self.settings.as_mut() {
                     f.warning = "";
                     match other {
+                        Msg::OpenMeteo(b) => f.open_meteo = b,
                         Msg::Host(s) => {
                             f.host.zeroize();
                             *f.host = s
@@ -731,12 +767,12 @@ impl App {
                             if let Err(e) = store::refresh_lock().and_then(|_lock| store::clear()) {
                                 f.warning = e
                             } else {
-                                self.configured = false;
+                                self.configured = true;
                                 self.choice = Choice::default();
                                 self.day = 0;
                                 self.hour = 0;
                                 self.page = 0;
-                                self.hourly = false;
+                                self.hourly = true;
                                 self.settings = None;
                                 self.world.disabled = false;
                                 self.report = Arc::new(Report::demo());
@@ -746,6 +782,7 @@ impl App {
                                 self.cached = false;
                                 self.notice = "";
                                 self.apply();
+                                return self.refresh(true, false);
                             }
                         }
                         _ => {}
